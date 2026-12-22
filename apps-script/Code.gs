@@ -260,7 +260,7 @@ function days_(req, w) {
   var sb = salesFor_(pairs);
   Object.keys(sb).forEach(function (p) {
     var i = p.indexOf('|'), st = p.slice(0, i), dt = p.slice(i + 1), bills = sb[p], d = doc(st, dt);
-    Object.keys(bills).forEach(function (k) { d.b[k] = bills[k]; });
+    if (Object.keys(bills).length) d.b = bills;   // replaces typed bills: "1287" typed on the Floor is CLBS001287/26-27 in the report
   });
   return m;
 }

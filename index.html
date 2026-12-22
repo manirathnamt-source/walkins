@@ -280,11 +280,16 @@ function matchStaff(store,txt){
   return f?f.id:null;
 }
 const dayDoc=(st,d)=>S.days[st+'_'+d]||{w:{},b:{}};
+/** "CLBS001287/26-27", "AN1287" and "1287" are the same bill: the running number without prefix, zeros and year. */
+const serial=n=>{const m=String(n||'').split('/')[0].match(/(\d+)\D*$/);return m?m[1].replace(/^0+/,''):''};
+/** The day's bills that count. Once the sales report has the day, bills typed on the Floor are left out: they are the same sales. */
+function dayBills(d){const L=Object.entries(d.b||{}).filter(([,v])=>v&&!v.del).map(([k,v])=>({k,...v}));return L.some(b=>b.pos)?L.filter(b=>b.pos):L}
+function findBill(B,n){const k=bkey(n),e=B.find(b=>b.k===k);if(e)return e;const s=serial(n),h=s?B.filter(b=>serial(b.n)===s):[];return h.length===1?h[0]:null}
 function dayInfo(d){
   const W=Object.entries(d.w||{}).filter(([,v])=>v&&!v.del).map(([id,v])=>({id,...v})).sort((a,b)=>a.t-b.t);
-  const B=Object.entries(d.b||{}).filter(([,v])=>v&&!v.del).map(([k,v])=>({k,...v})).sort((a,b)=>String(a.tm||'').localeCompare(String(b.tm||'')));
+  const B=dayBills(d).sort((a,b)=>String(a.tm||'').localeCompare(String(b.tm||'')));
   const pos=B.length>0,by={};
-  W.forEach(w=>{if(w.o==='sold'&&w.b){const k=bkey(w.b);const b=d.b&&d.b[k];w.bill=b&&!b.del?b:null;w.ver=!!w.bill;w.nf=pos&&!w.ver;w.amt=w.bill?num(w.bill.a):num(w.a);if(w.ver&&!by[k])by[k]=w}else if(w.o==='sold'){w.nf=pos;w.amt=num(w.a)}});
+  W.forEach(w=>{if(w.o==='sold'&&w.b){const b=findBill(B,w.b);w.bill=b;w.ver=!!b;w.nf=pos&&!w.ver;w.amt=w.bill?num(w.bill.a):num(w.a);if(b&&!by[b.k])by[b.k]=w}else if(w.o==='sold'){w.nf=pos;w.amt=num(w.a)}});
   B.forEach(b=>{b.w=by[b.k]||null});
   return{W,B,pos};
 }
@@ -650,7 +655,7 @@ const A={
     const d=dayDoc(S.store,S.date),k=bkey(bn);
     const dup=Object.entries(d.w||{}).find(([wid,w])=>wid!==id&&w&&!w.del&&w.o==='sold'&&w.b&&bkey(w.b)===k);
     if(dup){toast(`Bill ${bn} is already linked to ${sName(dup[1].s)}’s walk-in`);return}
-    if(!a&&d.b&&d.b[k])a=num(d.b[k].a);
+    const fb=findBill(dayBills(d),bn);if(!a&&fb)a=num(fb.a);
     const cur=d.w&&d.w[id];S.exp=null;patch(S.store,S.date,{w:{[id]:{o:'sold',b:bn,a,...(cur&&cur.o==='sold'&&cur.ct?{}:{ct:Date.now()})}}});document.activeElement.blur();render(true);toast(`Bill ${bn} added`);
   },
   'save-lost':el=>{S.exp=null;patch(S.store,S.date,{w:{[el.dataset.w]:{o:'lost',r:el.dataset.r,ct:Date.now()}}})},
