@@ -7,6 +7,7 @@
  * URL then opens the tracker behind your Google sign-in. See README.md.
  *
  * Tabs it creates: Walkins, Bills, Config, Logins (hidden; holds the PINs).
+ * Tabs it reads when present: Sales data (billing report), Loss of sale (outlet, date, employee code, employee, count).
  */
 var W_COLS = ['id','store','date','time_ms','time','staff_id','staff_name','outcome','bill_no','amount','reason','added_later','deleted','sample','updated','outcome_ms','outcome_time','minutes_taken'];
 var B_COLS = ['key','store','date','bill_no','amount','pos_staff','bill_time','deleted','sample','updated'];
@@ -262,6 +263,19 @@ function days_(req, w) {
     var i = p.indexOf('|'), st = p.slice(0, i), dt = p.slice(i + 1), bills = sb[p], d = doc(st, dt);
     if (Object.keys(bills).length) d.b = bills;   // replaces typed bills: "1287" typed on the Floor is CLBS001287/26-27 in the report
   });
+  // Loss of sale entries per employee, from the "Loss of sale" tab. Once a date is there, every store
+  // gets it (no rows for a store means it entered none), so walk-ins can be checked against bills + loss of sale.
+  var ls = book_().getSheetByName('Loss of sale');
+  if (ls) {
+    var storeOf = storeResolver_(), loaded = {}, L = rows_(ls);
+    L.forEach(function (r) { var dt = date_(r[1]); if (dt && dt >= from && dt <= to) loaded[dt] = 1; });
+    Object.keys(loaded).forEach(function (dt) { stIds.forEach(function (st) { doc(st, dt).l = {}; }); });
+    L.forEach(function (r) {
+      var st = storeOf(r[0]), dt = date_(r[1]);
+      if (!st || !dt || !keep(st, dt)) return;
+      doc(st, dt).l[String(r[2]).trim() || '-'] = { name: String(r[3] || ''), n: num_(r[4]) };   // the same day pasted twice counts once
+    });
+  }
   return m;
 }
 

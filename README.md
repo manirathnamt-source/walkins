@@ -61,6 +61,9 @@ The script groups the item rows into bills by Outlet Name and Bill Number, takes
 
 The script indexes the tab and reuses it for 5 minutes; Admin can press **Refresh sales data** on the Dashboard to read it straight away.
 
+## Loss of sale
+For every staff member, walk-ins must equal bills + loss of sale. The **Loss of sale** tab holds one row per outlet, date and employee: outlet name, date (yyyy-mm-dd), employee code, employee name, number of Non Billed entries. Only counts go here, no customer details. The Floor, Reports, Dashboard and Daily check then show Match, "2 less" (customers not tapped) or "2 more" (walk-ins with no bill and no loss of sale entry). Days not loaded yet use the walk-ins marked Not billed.
+
 ## Day-to-day use
 
 - On each store's device, sign in once with that store's PIN. It stays signed in.

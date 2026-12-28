@@ -375,6 +375,7 @@ function vFloor(){
   return `${isToday?'':`<div class="banner">You are viewing <b>${esc(S.date)}</b>. Taps are recorded on that date. <button class="sm" data-act="to-today">Back to today</button></div>`}
   <div class="tiles">${staff.map(s=>tile(s.id,s.name,'',s.designation)).join('')}${tile('-','Unassigned','un')}<button class="tile un" data-act="oth-open" aria-label="Others: courier, housekeeping or new staff"><span class="plus">+</span><span><b>Others</b><small class="lg">Courier · Housekeeping · New staff</small></span><span><span class="n">${vis.length}</span><small class="lg">${OTHERS.map(k=>k+' '+vis.filter(w=>w.r===k).length).join(' · ')}</small><small class="sm">${OTHERS.map(k=>k[0]+' '+vis.filter(w=>w.r===k).length).join(' · ')}</small></span></button></div>${othPanel}
   <p class="hint">Tap your tile each time you start attending a customer. Wrong person? Change the name on the walk-in below. ${tot.length} walk-ins, ${sold.length} ${sw}${pos?" (from Sales data)":""}, ${pct(sold.length,tot.length)} conversion at ${esc(stName(S.store))} ${isToday?'today':'on '+esc(S.date)}.</p>
+  ${tallyTable(S.store,d)}
   <h2>Waiting for an outcome <span class="mut">(${open.length})</span></h2>
   <div class="list">${open.length?open.map(rowOpen).join(''):'<p class="mut">No open walk-ins. Each new tap waits here until it is marked Billed or Not billed.</p>'}</div>
   <h3>Closed ${isToday?'today':''} (${closed.length})</h3>
@@ -441,15 +442,41 @@ function vBills(){
   ${nf.length?`<h3>Marked sold, but the bill is not in POS</h3><p class="mut">Usually a typo in the bill number. Fix it and it will match.</p><div class="list">${nf.map(w=>`<div class="row"><span class="t">${hm(w.t)}</span><b>${esc(sName(w.s))}</b><span>Entered bill <b>${esc(w.b||'none')}</b> · ${inr(w.a)}</span><div class="ex"><div><label for="fx-${w.id}">Correct bill number</label><input id="fx-${w.id}" type="text"></div><button class="pri sm" data-act="fixbill" data-w="${w.id}">Save</button></div></div>`).join('')}</div>`:''}`;
 }
 
+/** The rule for every staff member, every day: walk-ins = bills + loss of sale.
+ *  Loss of sale comes from the Loss of sale tab (d.l) once that day is loaded, before that from walk-ins marked Not billed.
+ *  Codes missing from the staff list get their own line, with id "#code". */
+function dayTally(store,d){
+  const{W,B,pos}=dayInfo(d),P={},p=(id,name)=>{const r=P[id]||(P[id]={id,name:'',walk:0,bill:0,lost:0});if(name)r.name=name;return r};
+  const who=c=>matchStaff(store,c)||(c?'#'+c:'-');
+  W.forEach(w=>{if(w.o==='x'||w.o==='v')return;const r=p(w.s||'-');r.walk++;if(w.o==='lost'){if(!d.l)r.lost++}else if(w.o==='sold'&&!pos)r.bill++});
+  if(pos)B.forEach(b=>{p(who(String(b.s||'').trim())).bill++});
+  if(d.l)for(const c in d.l)p(who(c),d.l[c].name).lost+=num(d.l[c].n);
+  return Object.values(P).map(r=>{const x=r.walk-r.bill-r.lost;return{...r,extra:Math.max(0,x),short:Math.max(0,-x)}});
+}
+const tallyName=r=>r.id[0]==='#'?`${r.name||'Code'} ${r.id.slice(1)}`:sName(r.id);
+function tallyBadge(r){
+  if(!r.walk&&!r.sold&&!r.bill&&!r.lost)return '–';
+  if(!r.extra&&!r.short)return '<span class="badge b-ok">Match</span>';
+  return [r.short?`<span class="badge b-bad">${r.short} less</span>`:'',r.extra?`<span class="badge b-warn">${r.extra} more</span>`:''].filter(Boolean).join(' ');
+}
+function tallyTable(store,d){
+  const L=dayTally(store,d);if(!L.length)return '';
+  const bad=L.filter(r=>r.short||r.extra).length;
+  L.sort((a,b)=>(b.short-a.short)||(b.extra-a.extra)||tallyName(a).localeCompare(tallyName(b)));
+  return `<h2>Walk-in match <span class="mut">(${bad?bad+' of '+L.length+' not matching':'all matching'})</span></h2>
+  <p class="hint">Walk-ins must equal bills + loss of sale. Example: 10 walk-ins = 5 bills + 5 loss of sale. “2 less” means 2 customers were not tapped. “2 more” means 2 walk-ins have no bill and no loss of sale entry. ${d.l?'Loss of sale is from the loss of sale sheet.':'The loss of sale sheet is not loaded for this day yet, so walk-ins marked Not billed are counted.'}</p>
+  <div class="scroll"><table><thead><tr><th>Staff</th><th class="num">Walk-ins</th><th class="num">Bills</th><th class="num">Loss of sale</th><th class="num">Bills + loss</th><th>Result</th></tr></thead><tbody>${L.map(r=>`<tr><td><b>${esc(tallyName(r))}</b>${r.id[0]==='#'?' <span class="badge b-warn">not in staff list</span>':''}</td><td class="num">${r.walk}</td><td class="num">${r.bill}</td><td class="num">${r.lost}</td><td class="num">${r.bill+r.lost}</td><td>${tallyBadge(r)}</td></tr>`).join('')}</tbody></table></div>`;
+}
 function aggregate(from,to,which){
-  const R={},tot={walk:0,sold:0,ver:0,sales:0,lost:0,svc:0,open:0,bills:0,matched:0,missed:0,nf:0},reasons={},hours={};
-  const row=id=>R[id]||(R[id]={id,walk:0,sold:0,ver:0,sales:0,lost:0,open:0,missed:0,late:0,nf:0,reasons:{},mins:0,mn:0});
+  const R={},tot={walk:0,sold:0,ver:0,sales:0,lost:0,svc:0,open:0,bills:0,matched:0,missed:0,nf:0,short:0,extra:0},reasons={},hours={};
+  const row=id=>R[id]||(R[id]={id,walk:0,sold:0,ver:0,sales:0,lost:0,open:0,missed:0,late:0,nf:0,short:0,extra:0,reasons:{},mins:0,mn:0});
   const days=new Set();
   for(const k in S.days){const d=S.days[k];if(!d||d.date<from||d.date>to)continue;if(which!=='all'&&(Array.isArray(which)?!which.includes(d.store):d.store!==which))continue;
     days.add(d.date);const{W,B,pos}=dayInfo(d);
+    dayTally(d.store,d).forEach(t=>{const r=row(t.id[0]==='#'?'-':t.id);r.lost+=t.lost;tot.lost+=t.lost;r.short+=t.short;r.extra+=t.extra;tot.short+=t.short;tot.extra+=t.extra});
     W.forEach(w=>{if(w.o==='x'){tot.svc++;return}if(w.o==='v'){tot.vis=tot.vis||{};const k=w.r||'Other';tot.vis[k]=(tot.vis[k]||0)+1;return}const r=row(w.s||'-');r.walk++;tot.walk++;if(w.ct&&w.t&&w.ct>=w.t&&!w.late){r.mins+=(w.ct-w.t)/60000;r.mn++}const h=new Date(w.t).getHours();const H=hours[h]||(hours[h]={w:0,s:0});H.w++;if(w.late)r.late++;
       if(w.o==='sold'){if(!pos){r.sold++;tot.sold++;r.sales+=w.amt;tot.sales+=w.amt;H.s++}if(w.ver){r.ver++;tot.ver++}if(w.nf){r.nf++;tot.nf++}}
-      else if(w.o==='lost'){r.lost++;tot.lost++;const x=w.r||'Other';r.reasons[x]=(r.reasons[x]||0)+1;reasons[x]=(reasons[x]||0)+1}
+      else if(w.o==='lost'){const x=w.r||'Other';r.reasons[x]=(r.reasons[x]||0)+1;reasons[x]=(reasons[x]||0)+1}
       else{r.open++;tot.open++}});
     B.forEach(b=>{tot.bills++;const r=row(matchStaff(d.store,b.s)||(b.w?(b.w.s||'-'):'-')),a=num(b.a);r.sold++;tot.sold++;r.sales+=a;tot.sales+=a;
       const h=parseInt(String(b.tm||'').slice(0,2),10);if(h>=0&&h<24){const H=hours[h]||(hours[h]={w:0,s:0});H.s++}
@@ -487,12 +514,12 @@ function vReport(dash){
   </div>
   <p class="hint">Conversion is bills ÷ customer walk-ins. Bills come from the Sales data tab in the Google Sheet (one bill per bill number; return-only bills are left out); on days with no sales data, from walk-ins marked Billed on the Floor. ${tot.svc?`Service-only visits (${tot.svc}) are left out. `:''}${tot.vis?`Others (${Object.entries(tot.vis).map(([k,n])=>esc(k)+' '+n).join(', ')}) are left out. `:''}${tot.open?`${tot.open} walk-ins still have no outcome marked.`:''} ${tot.missed?`${tot.missed} POS bills had no walk-in tap, so real walk-ins were higher than counted.`:''}</p>
   ${all?`<h3>Conversion by store</h3>
-  <div class="scroll"><table><thead><tr><th>Store</th><th>CM</th><th class="num">Walk-ins</th><th class="num">Bills</th><th>Conversion</th><th class="num">Sales</th><th class="num">Avg bill</th><th class="num">Bills with a tap</th><th class="num">Missed taps</th></tr></thead><tbody>${SR.map(r=>`<tr><td><button class="lnk" data-act="drill" data-s="${esc(r.s.id)}">${esc(r.s.name)}</button>${r.s.city?`<br><span class="mut" style="font-size:13px">${esc(r.s.city)}</span>`:''}</td><td>${esc(r.s.cm||'–')}</td><td class="num">${r.walk}</td><td class="num">${r.sold}</td><td><div style="display:flex;gap:8px;align-items:center"><b style="width:3em">${pct(r.sold,r.walk)}</b><div class="bar" style="flex:1"><i style="width:${r.walk?Math.round(r.sold*100/r.walk):0}%"></i></div></div></td><td class="num">${inr(r.sales)}</td><td class="num">${r.sold?inr(r.sales/r.sold):'–'}</td><td class="num">${pct(r.matched,r.bills)}</td><td class="num">${r.missed?`<span class="badge b-warn">${r.missed}</span>`:'0'}</td></tr>`).join('')}</tbody></table></div>
-  <p class="hint">Stores with no walk-ins recorded in this period show a dash and sit at the bottom.</p>`:''}
+  <div class="scroll"><table><thead><tr><th>Store</th><th>CM</th><th class="num">Walk-ins</th><th class="num">Bills</th><th>Conversion</th><th class="num">Sales</th><th class="num">Avg bill</th><th class="num">Loss of sale</th><th>Walk-ins = bills + loss</th><th class="num">Bills with a tap</th><th class="num">Missed taps</th></tr></thead><tbody>${SR.map(r=>`<tr><td><button class="lnk" data-act="drill" data-s="${esc(r.s.id)}">${esc(r.s.name)}</button>${r.s.city?`<br><span class="mut" style="font-size:13px">${esc(r.s.city)}</span>`:''}</td><td>${esc(r.s.cm||'–')}</td><td class="num">${r.walk}</td><td class="num">${r.sold}</td><td><div style="display:flex;gap:8px;align-items:center"><b style="width:3em">${pct(r.sold,r.walk)}</b><div class="bar" style="flex:1"><i style="width:${r.walk?Math.round(r.sold*100/r.walk):0}%"></i></div></div></td><td class="num">${inr(r.sales)}</td><td class="num">${r.sold?inr(r.sales/r.sold):'–'}</td><td class="num">${r.lost}</td><td>${tallyBadge(r)}</td><td class="num">${pct(r.matched,r.bills)}</td><td class="num">${r.missed?`<span class="badge b-warn">${r.missed}</span>`:'0'}</td></tr>`).join('')}</tbody></table></div>
+  <p class="hint">Stores with no walk-ins recorded in this period show a dash and sit at the bottom. “Walk-ins = bills + loss” is checked for each staff member each day: “less” means customers were not tapped, “more” means walk-ins with no bill and no loss of sale entry.</p>`:''}
   <div${dash?' hidden':''}>
   <h3>Conversion by staff</h3>
-  <div class="scroll"><table><thead><tr><th>Staff</th><th class="num">Walk-ins</th><th class="num">Bills</th><th>Conversion</th><th class="num">Sales</th><th class="num">Avg bill</th><th class="num">Avg minutes</th><th class="num">Not billed</th><th>Top reason lost</th><th class="num">Matched to POS</th><th class="num">Missed taps</th></tr></thead><tbody>
-  ${R.map(r=>`<tr><td><b>${esc(sName(r.id))}</b>${((S.cfg.staff.find(x=>x.id===r.id)||{}).designation)?`<br><span class="mut" style="font-size:13px">${esc(S.cfg.staff.find(x=>x.id===r.id).designation)}</span>`:''}${all&&r.id!=='-'?`<br><span class="mut" style="font-size:13px">${esc(stName((S.cfg.staff.find(x=>x.id===r.id)||{}).store))}</span>`:''}</td><td class="num">${r.walk}</td><td class="num">${r.sold}</td><td><div style="display:flex;gap:8px;align-items:center"><b style="width:3em">${pct(r.sold,r.walk)}</b><div class="bar" style="flex:1"><i style="width:${r.walk?Math.round(r.sold*100/r.walk):0}%"></i></div></div></td><td class="num">${inr(r.sales)}</td><td class="num">${r.sold?inr(r.sales/r.sold):'–'}</td><td class="num">${r.mn?Math.round(r.mins/r.mn):'–'}</td><td class="num">${r.lost}</td><td>${topR(r)}</td><td class="num">${r.ver} of ${r.sold}${r.nf?` <span class="badge b-bad">${r.nf} not found</span>`:''}</td><td class="num">${r.missed?`<span class="badge b-warn">${r.missed}</span>`:'0'}</td></tr>`).join('')||'<tr><td colspan="11" class="mut">No data for this period.</td></tr>'}
+  <div class="scroll"><table><thead><tr><th>Staff</th><th class="num">Walk-ins</th><th class="num">Bills</th><th>Conversion</th><th class="num">Sales</th><th class="num">Avg bill</th><th class="num">Avg minutes</th><th class="num">Loss of sale</th><th>Walk-ins = bills + loss</th><th>Top reason lost</th><th class="num">Matched to POS</th><th class="num">Missed taps</th></tr></thead><tbody>
+  ${R.map(r=>`<tr><td><b>${esc(sName(r.id))}</b>${((S.cfg.staff.find(x=>x.id===r.id)||{}).designation)?`<br><span class="mut" style="font-size:13px">${esc(S.cfg.staff.find(x=>x.id===r.id).designation)}</span>`:''}${all&&r.id!=='-'?`<br><span class="mut" style="font-size:13px">${esc(stName((S.cfg.staff.find(x=>x.id===r.id)||{}).store))}</span>`:''}</td><td class="num">${r.walk}</td><td class="num">${r.sold}</td><td><div style="display:flex;gap:8px;align-items:center"><b style="width:3em">${pct(r.sold,r.walk)}</b><div class="bar" style="flex:1"><i style="width:${r.walk?Math.round(r.sold*100/r.walk):0}%"></i></div></div></td><td class="num">${inr(r.sales)}</td><td class="num">${r.sold?inr(r.sales/r.sold):'–'}</td><td class="num">${r.mn?Math.round(r.mins/r.mn):'–'}</td><td class="num">${r.lost}</td><td>${tallyBadge(r)}</td><td>${topR(r)}</td><td class="num">${r.ver} of ${r.sold}${r.nf?` <span class="badge b-bad">${r.nf} not found</span>`:''}</td><td class="num">${r.missed?`<span class="badge b-warn">${r.missed}</span>`:'0'}</td></tr>`).join('')||'<tr><td colspan="12" class="mut">No data for this period.</td></tr>'}
   </tbody></table></div>
   <p class="hint">“Avg minutes” is the time from the tap to marking the outcome. “Matched to POS” counts sales whose bill number was found in the imported bills. “Missed taps” are POS bills by that person with no walk-in recorded.</p>
   </div>
@@ -519,7 +546,9 @@ function storeCheck(s,day,anySales){
   if(!cust.length)add('r',bills.length?`Not started: no walk-ins tapped, but ${bills.length} bills in billing`:'Not started: no walk-ins tapped');
   else if(bills.length>cust.length)add('r',`Walk-ins missed: ${bills.length} bills but only ${cust.length} walk-in${cust.length>1?'s':''} tapped`);
   const uk=Object.keys(unknown);if(uk.length)add('r',`${uk.length} salesperson code${uk.length>1?'s':''} not in the staff list (${bills.length-Object.values(per).reduce((a,p)=>a+p.bills,0)} bills, ${inr(unknownAmt)}): ${uk.slice(0,8).join(', ')}${uk.length>8?'…':''}`);
-  if(cust.length){const over=Object.values(per).filter(p=>p.bills>p.taps);if(over.length)add('a','More bills than taps: '+over.map(p=>`${p.name} ${p.bills}/${p.taps}`).join(', '))}
+  if(cust.length&&(pos||!anySales)){const T=dayTally(s.id,d),show=r=>`${tallyName(r)} ${r.walk} (should be ${r.bill} + ${r.lost} = ${r.bill+r.lost})`,sh=T.filter(r=>r.short),ex=T.filter(r=>r.extra);
+    if(sh.length)add('a','Walk-ins less than bills + loss of sale: '+sh.map(show).join(', '));
+    if(ex.length)add('a','Walk-ins more than bills + loss of sale: '+ex.map(show).join(', '))}
   const noCode=st.filter(x=>!x.code);if(noCode.length)add('a','No billing code: '+noCode.map(x=>x.name).join(', '));
   const un=cust.filter(w=>(w.s||'-')==='-').length;if(un)add('a',`${un} walk-in${un>1?'s':''} tapped as Unassigned`);
   if(rapid.length)add('a','Repeated taps within seconds (check for mistakes): '+rapid.join(', '));
@@ -677,7 +706,7 @@ const A={
   copycsv:async()=>{
     const all=S.rstore==='all'&&isAdmin(),which=all?(S.rcm?stores().filter(s=>s.cm===S.rcm).map(s=>s.id):'all'):S.store,{R}=aggregate(S.range.from,S.range.to,which);
     const q=v=>{const s=String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-    const L=[['Staff','Walk-ins','Bills','Conversion %','Sales','Avg bill','Not billed','Matched to POS','Missed taps'].join(',')].concat(R.map(r=>[sName(r.id),r.walk,r.sold,r.walk?Math.round(r.sold*100/r.walk):0,Math.round(r.sales),r.sold?Math.round(r.sales/r.sold):0,r.lost,r.ver,r.missed].map(q).join(',')));
+    const L=[['Staff','Walk-ins','Bills','Conversion %','Sales','Avg bill','Loss of sale','Walk-ins less','Walk-ins more','Matched to POS','Missed taps'].join(',')].concat(R.map(r=>[sName(r.id),r.walk,r.sold,r.walk?Math.round(r.sold*100/r.walk):0,Math.round(r.sales),r.sold?Math.round(r.sales/r.sold):0,r.lost,r.short,r.extra,r.ver,r.missed].map(q).join(',')));
     try{await navigator.clipboard.writeText(L.join('\n'));toast('Copied. Paste into Excel or Sheets.')}catch(e){toast('Copy was blocked by the browser')}
   },
   setsheet:async()=>{
