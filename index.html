@@ -723,7 +723,7 @@ const A={
     try{const j=await api('setSheet',{url:u});S.sheetUrl=j.sheetUrl;S.cfg=norm(j.config);S.days={};lastScope='';S.draft=null;
       if(!S.cfg.secured){S.login=null;try{localStorage.removeItem('wit-login')}catch(e){}}
       toast('Now using the new sheet');render(true)}
-    catch(e){toast(e.code==='sheet_not_found'?'Can’t open that sheet. Check the link and that your account can edit it.':errMsg(e))}
+    catch(e){toast(e.code==='sheet_fixed'?'The data sheet is locked, so it cannot be changed here.':e.code==='sheet_not_found'?'Can’t open that sheet. Check the link and that your account can edit it.':errMsg(e))}
   },
   'oth-open':()=>{S.oth=!S.oth;S.othNew=false;render(true)},
   'oth-close':()=>{S.oth=false;S.othNew=false;render(true)},

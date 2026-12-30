@@ -41,12 +41,14 @@ var BOOK_ = null;
 function book_() {
   if (BOOK_) return BOOK_;
   var b = null, props = PropertiesService.getScriptProperties();
-  var id = props.getProperty('SHEET_ID') || (typeof DEFAULT_SHEET_ID !== 'undefined' ? DEFAULT_SHEET_ID : '');   // DEFAULT_SHEET_ID comes from Settings.gs, written by scripts/deploy.js
-  if (id) { try { b = SpreadsheetApp.openById(id); } catch (x) { b = null; } }
+  var id = fixedSheet_() || props.getProperty('SHEET_ID');
+  if (id) return (BOOK_ = SpreadsheetApp.openById(id));   // if Google fails for a moment, report an error; never fall through to a new empty sheet
   if (!b) { try { b = SpreadsheetApp.getActiveSpreadsheet(); } catch (x) { b = null; } }
   if (!b) { b = SpreadsheetApp.create('Walk-in tracker data'); props.setProperty('SHEET_ID', b.getId()); }
   return (BOOK_ = b);
 }
+/** The sheet set at deploy time (Settings.gs, written by scripts/deploy.js). When set, it always wins and cannot be changed from the page. */
+function fixedSheet_() { return typeof DEFAULT_SHEET_ID !== 'undefined' ? DEFAULT_SHEET_ID : ''; }
 function tz_() { return Session.getScriptTimeZone() || 'Asia/Kolkata'; }
 
 function sheet_(name, cols, textCols) {
@@ -216,6 +218,7 @@ function handle_(req) {
   if (req.action === 'info') return { ok: true, sheetUrl: book_().getUrl() };
   if (req.action === 'refreshSales') { CacheService.getScriptCache().remove('S|built'); return { ok: true }; }
   if (req.action === 'setSheet') {
+    if (fixedSheet_()) return { ok: false, error: 'sheet_fixed' };
     var m = String(req.url || '').match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/) || String(req.url || '').match(/^([A-Za-z0-9_-]{20,})$/);
     if (!m) return { ok: false, error: 'bad_sheet_link' };
     var nb; try { nb = SpreadsheetApp.openById(m[1]); } catch (x) { return { ok: false, error: 'sheet_not_found' }; }
