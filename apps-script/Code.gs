@@ -426,6 +426,8 @@ function roster_(req, w) {
   });
   return { from: from, to: to, off: off, weeks: weeks, holidays: holidays_() };
 }
+/** The first roster is one page for 1 to 10 January 2027: the week of 28 December and the next one together. */
+var FIRST_WEEK = '2026-12-28';
 function saveRoster_(store, week, off, role) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || new Date(week + 'T12:00:00Z').getUTCDay() !== 1) throw new Error('bad_day');
   var c = config_(), st = (c.stores || []).filter(function (s) { return s.id === store; })[0];
@@ -435,7 +437,9 @@ function saveRoster_(store, week, off, role) {
   var now = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm');
   var had = {}, changes = [];
   rosterRows_('Roster').forEach(function (r, i) { had[String(r[0])] = { row: i + 2, type: offCode_(r[5]) }; });
-  for (var i = 0; i < 7; i++) {
+  var weeks = [week], next = addDay_(week, 7);
+  if (week === FIRST_WEEK && Object.keys(off).some(function (d) { return d >= next; })) weeks.push(next);
+  for (var i = 0; i < 7 * weeks.length; i++) {
     var dt = addDay_(week, i), want = off[dt] || {}, n = 0, added = false;
     if (role === 'store' && dt < today) continue;                      // only the admin corrects days that have passed
     team.forEach(function (p) {
@@ -449,10 +453,13 @@ function saveRoster_(store, week, off, role) {
   var sh = sheet_('Roster', R_COLS, R_COLS), add = [];
   changes.forEach(function (r) { var h = had[r[0]]; if (h) sh.getRange(h.row, 1, 1, R_COLS.length).setValues([r]); else add.push(r); });
   if (add.length) { roomFor_(sh, add.length); sh.getRange(sh.getLastRow() + 1, 1, add.length, R_COLS.length).setValues(add); }
-  var ws = sheet_('Roster weeks', RW_COLS, RW_COLS), wk = store + '|' + week, at = 0, first = now;
-  rows_(ws).forEach(function (r, i) { if (String(r[0]) === wk) { at = i + 2; first = String(r[3]); } });
-  if (!at) { roomFor_(ws, 1); at = ws.getLastRow() + 1; }
-  ws.getRange(at, 1, 1, RW_COLS.length).setValues([[wk, store, week, first, now, role]]);
+  var ws = sheet_('Roster weeks', RW_COLS, RW_COLS);
+  weeks.forEach(function (w) {
+    var wk = store + '|' + w, at = 0, first = now;
+    rows_(ws).forEach(function (r, i) { if (String(r[0]) === wk) { at = i + 2; first = String(r[3]); } });
+    if (!at) { roomFor_(ws, 1); at = ws.getLastRow() + 1; }
+    ws.getRange(at, 1, 1, RW_COLS.length).setValues([[wk, store, w, first, now, role]]);
+  });
 }
 function addHoliday_(h) {
   var from = date_(h.from), to = date_(h.to) || from, name = String(h.name || '').trim(), area = String(h.area || '');

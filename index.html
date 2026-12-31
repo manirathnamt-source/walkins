@@ -150,6 +150,7 @@ body.locked header{position:static}
 .key{display:inline-block;width:22px;text-align:center;border-radius:5px;font-weight:700}
 .key.W{background:var(--teal);color:#08202a}.key.R{background:var(--red);color:#fff}.key.H{background:#3a3520}
 .wide .rtab{min-width:620px}
+.ten .rtab{min-width:560px}.ten .rtab th:first-child,.ten .rtab td:first-child{position:sticky;left:-8px;padding-left:8px;background:var(--pan);z-index:2;width:120px}
 .hgrid{border-collapse:separate;border-spacing:2px;min-width:860px}.hgrid th{padding:4px;text-align:center}.hgrid tfoot td{border-top:1px solid var(--line);border-radius:0;font-weight:700}.hgrid td{padding:9px 4px;text-align:center;border:0;border-radius:4px;font-size:14px}.hgrid th:first-child,.hgrid td:first-child{text-align:left;position:sticky;left:0;background:var(--pan);width:210px;z-index:1}
 @media(max-width:600px){.hgrid th:first-child,.hgrid td:first-child{width:118px;min-width:118px}.hgrid{min-width:760px}.hgrid .lnk{font-size:13px;line-height:1.2}}
 </style>
@@ -258,7 +259,7 @@ async function pull(){
 }
 /** Roster, week saves and holidays. Kept apart from pull(), so a roster problem never holds up walk-ins. */
 let rosAt=0,rosKey='',rosBusy=false;
-function rosterSpan(){const a=weekOf(today()),v=rweek();return{from:v<a?v:a,to:addD(v>addD(a,7)?v:addD(a,7),6)}}
+function rosterSpan(){const a=rosOf(today()),v=rweek(),n=rosNext(a);return{from:v<a?v:a,to:rosEnd(v>n?v:n)}}
 async function pullRoster(){
   if(S.mode!=='sheet'||!S.cfg||rosBusy||(secured()&&!loginOk()))return;
   const sp=rosterSpan(),k=JSON.stringify(sp)+JSON.stringify(S.login&&[S.login.role,S.login.store]),fresh=['roster','dash'].includes(S.view)?60000:600000;
@@ -366,7 +367,9 @@ function render(force){
   if(S.view==='setup'&&!isAdmin()){location.hash='floor';return}
   if(S.view==='setup'){m.innerHTML=vSetup();return}
   if(!S.cfg||!stores().length){m.innerHTML=vEmpty();return}
+  const wide=()=>[...m.querySelectorAll('.scroll')],was=m.dataset.v===S.view?wide().map(e=>e.scrollLeft):[];m.dataset.v=S.view;   // a redraw keeps wide tables where they were
   m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='roster'?vRoster():S.view==='hourly'?vHourly():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
+  if(was.some(x=>x))wide().forEach((e,i)=>{if(was[i])e.scrollLeft=was[i]});
 }
 $('#main').addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!$('#main').contains(document.activeElement))render()},50));
 
@@ -695,12 +698,14 @@ function vStaff(){
 /* ---------- roster ---------- */
 const OFFT={W:'Week off',P:'Paid leave',S:'Sick leave',E:'Emergency leave'};
 const weekOf=d=>addD(d,-((pd(d).getDay()+6)%7));
-/* The roster starts on Friday 1 January 2027, so its first week is only 1 to 3 January. Every later week is Monday to Sunday. */
-const RSTART='2027-01-01',RWEEK1=weekOf(RSTART);
-/** The first short week is still to be filled in: for a store until it saves it, for the admin's list until 1 January is over. */
-const firstDue=()=>today()<addD(RWEEK1,7)&&(isAdmin()&&!S.rone?today()<=RSTART:!weekSaved(S.store,RWEEK1));
-const rweek=()=>S.rweek||(firstDue()?RWEEK1:addD(weekOf(today()),7));
-const weekDays=w=>[0,1,2,3,4,5,6].map(i=>addD(w,i)).filter(d=>d>=RSTART);
+/* The first roster is one page for Friday 1 to Sunday 10 January 2027. From 11 January every roster is Monday to Sunday.
+   A roster is named by its first Monday; the first one by the Monday before 1 January. */
+const RSTART='2027-01-01',REND='2027-01-10',RWEEK1=weekOf(RSTART);
+const rosOf=d=>d<=REND?RWEEK1:weekOf(d),rosNext=w=>w<=RWEEK1?addD(REND,1):addD(w,7),rosPrev=w=>w<=addD(REND,1)?RWEEK1:addD(w,-7);
+const weekDays=w=>w===RWEEK1?[...Array(10)].map((_,i)=>addD(RSTART,i)):[0,1,2,3,4,5,6].map(i=>addD(w,i));
+const rosEnd=w=>w===RWEEK1?REND:addD(w,6),rosName=w=>dShort(weekDays(w)[0])+' to '+dShort(rosEnd(w));
+/** The page opens on the first roster until Friday 8 January, when the next one is due; for a store that has not saved it, until it is over. */
+const rweek=()=>{if(S.rweek)return S.rweek;const t=today(),a=rosOf(t);return t<addD(REND,-2)||(a===RWEEK1&&!(isAdmin()&&!S.rone)&&!weekSaved(S.store,a))?a:rosNext(a)};
 const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const dShort=d=>{const x=pd(d);return x.getDate()+' '+MN[x.getMonth()]},dLong=d=>DN[pd(d).getDay()]+' '+dShort(d);
 const stateOf=st=>/^\s*(KCH|TRV)\b/i.test(stName(st))?'Kerala':'Karnataka';
@@ -711,7 +716,7 @@ const offRule=n=>`up to ${maxOff(n)} ${maxOff(n)===1?'person':'people'} can be o
 const holCap=n=>Math.max(1,Math.floor(n*0.1+1e-9));
 const limitDay=(st,d)=>((S.ros&&S.ros.holidays)||[]).find(h=>(!h.area||h.area===stateOf(st))&&d>=addD(h.from,-1)&&d<=h.to)||null;
 const savedOff=(st,d)=>(S.ros&&S.ros.off[st+'_'+d])||{};
-const weekSaved=(st,w)=>S.ros&&S.ros.weeks[st+'_'+w];
+const weekSaved=(st,w)=>{const s=S.ros&&S.ros.weeks[st+'_'+w];return s&&w===RWEEK1?S.ros.weeks[st+'_'+addD(w,7)]:s};   // the first roster counts only when both its parts are saved
 /** One store on one day. off: {staffId: letter in OFFT}. wk: the same for any day of the week (saved roster if left out). low = more people off than the team size allows, over = more than the holiday limit. */
 function dayDuty(st,d,off,wk){
   const T=staffOf(st),L=T.filter(p=>off[p.id]),n=T.length,h=limitDay(st,d);
@@ -723,10 +728,9 @@ const dutyBad=x=>x.low||x.over;
 const dutyWhy=x=>[x.over?`${x.off} off, only ${x.cap} allowed (${x.h.name})`:'',x.low?`${x.off} off, limit is ${x.max}${x.n>15&&x.max===3?` (4 already used on ${BIGDAYS} days this week)`:''}; ${x.on} of ${x.n} on duty`:''].filter(Boolean).join('; ');
 function rosterNudge(){
   if(!S.ros)return '';
-  const first=today()<addD(RWEEK1,7)&&!weekSaved(S.store,RWEEK1);
-  if(!first&&![5,6,0].includes(new Date().getDay()))return '';
-  const w=first?RWEEK1:addD(weekOf(today()),7);if(weekSaved(S.store,w))return '';
-  return `<div class="banner"><b>${first?'This week’s':'Next week’s'} roster is not updated.</b> Mark week offs and leaves for ${dShort(weekDays(w)[0])} to ${dShort(addD(w,6))}. <button class="sm pri" data-act="ros-next">Update roster</button></div>`;
+  const a=rosOf(today()),w=a===RWEEK1&&!weekSaved(S.store,a)?a:rosNext(a);
+  if(weekSaved(S.store,w)||today()<addD(w,-3))return '';   // a reminder from the Friday before
+  return `<div class="banner"><b>The roster for ${rosName(w)} is not updated.</b> Mark week offs and leaves. <button class="sm pri" data-act="ros-next">Update roster</button></div>`;
 }
 function weekHead(w,st){return weekDays(w).map(d=>{const h=st&&limitDay(st,d);return `<th class="${h?'lim':''}"${h?` title="${esc(h.name)}"`:''}>${DN[pd(d).getDay()]}<br><b>${pd(d).getDate()}</b></th>`}).join('')}
 function dutyRow(s,w){
@@ -738,13 +742,14 @@ function dutyRow(s,w){
 /** Dashboard: only the days that need attention, this week from today and next week. */
 function rosterDash(L){
   if(!S.ros)return S.rosErr?'<h3>Staff roster</h3><p class="hint">The roster could not be loaded. It retries in a minute.</p>':'';
-  const w0=weekOf(today()),w1=addD(w0,7),bad=[];
+  const w0=rosOf(today()),w1=rosNext(w0),bad=[];
   for(const w of[w0,w1])for(const d of weekDays(w))if(d>=today())for(const s of L){const x=dayDuty(s.id,d,savedOff(s.id,d));if(dutyBad(x))bad.push({s,d,x})}
-  const pend=L.filter(s=>!weekSaved(s.id,w1)),wd=new Date().getDay(),due=wd===5?'due today':wd===6||wd===0?'late':'due Friday';
+  const line=(w,label,due)=>{const P=L.filter(s=>!weekSaved(s.id,w));return `<p class="hint"><b>${label} (${rosName(w)}):</b> ${L.length-P.length} of ${L.length} stores updated.${P.length?` Not updated${due?` (${due})`:''}: ${P.map(s=>esc(s.name)).join(', ')}.`:''}</p>`};
+  const wd=new Date().getDay(),due=wd===5?'due today':wd===6||wd===0?'late':'due Friday';
   return `<h3>Staff roster</h3>
-  ${bad.length?`<div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Store</th><th class="num">On duty</th><th>Why</th><th>Off</th></tr></thead><tbody>${bad.map(({s,d,x})=>`<tr><td><b>${dLong(d)}</b></td><td><button class="lnk" data-act="ros-open" data-s="${esc(s.id)}" data-w="${weekOf(d)}">${esc(s.name)}</button></td><td class="num"><span class="badge b-bad">${x.on} of ${x.n}</span></td><td>${esc([x.over?`Holiday limit is ${x.cap} off (${x.h.name})`:'',x.low?`${x.off} off, limit is ${x.max}${x.n>15&&x.max===3?` (4 already used on ${BIGDAYS} days)`:''}`:''].filter(Boolean).join('; '))}</td><td>${esc(x.names.join(', '))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">No store is over its daily limit or the holiday limit in the rosters saved for this week and next week.</p>'}
-  ${today()<addD(RWEEK1,7)?(P=>`<p class="hint"><b>This week (1 Jan to 3 Jan):</b> ${L.length-P.length} of ${L.length} stores updated.${P.length?` Not updated: ${P.map(s=>esc(s.name)).join(', ')}.`:''}</p>`)(L.filter(s=>!weekSaved(s.id,RWEEK1))):''}
-  <p class="hint"><b>Next week (${dShort(w1)} to ${dShort(addD(w1,6))}):</b> ${L.length-pend.length} of ${L.length} stores updated.${pend.length?` Not updated (${due}): ${pend.map(s=>esc(s.name)).join(', ')}.`:''} <button class="lnk" data-act="ros-all">Open roster</button></p>`;
+  ${bad.length?`<div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Store</th><th class="num">On duty</th><th>Why</th><th>Off</th></tr></thead><tbody>${bad.map(({s,d,x})=>`<tr><td><b>${dLong(d)}</b></td><td><button class="lnk" data-act="ros-open" data-s="${esc(s.id)}" data-w="${rosOf(d)}">${esc(s.name)}</button></td><td class="num"><span class="badge b-bad">${x.on} of ${x.n}</span></td><td>${esc([x.over?`Holiday limit is ${x.cap} off (${x.h.name})`:'',x.low?`${x.off} off, limit is ${x.max}${x.n>15&&x.max===3?` (4 already used on ${BIGDAYS} days)`:''}`:''].filter(Boolean).join('; '))}</td><td>${esc(x.names.join(', '))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">No store is over its daily limit or the holiday limit in the rosters saved for this week and next week.</p>'}
+  ${w0===RWEEK1?line(RWEEK1,'First roster',''):''}${w0!==RWEEK1||today()>=addD(REND,-2)?line(w1,'Next week',due):''}
+  <p class="hint"><button class="lnk" data-act="ros-all">Open roster</button></p>`;
 }
 const rosKeyOf=()=>S.store+'|'+rweek();
 /** The week being edited. Unsaved changes are kept per store and week, so moving between tabs loses nothing. */
@@ -753,8 +758,8 @@ function rosDraft(){
   const o={};weekDays(rweek()).forEach(d=>o[d]={...savedOff(S.store,d)});return o;
 }
 function weekPick(w){
-  const w0=weekOf(today()),nm=w===w0?'This week':w===addD(w0,7)?'Next week':'Week';
-  return `<div class="ctl" style="margin-top:20px;flex-wrap:nowrap"><button class="ghost sm" data-act="ros-wk" data-n="-7" ${w<=RWEEK1?'disabled style="opacity:.4"':''} aria-label="Previous week">‹</button><b>${nm}: ${dLong(weekDays(w)[0]||w)} to ${dLong(addD(w,6))}</b><button class="ghost sm" data-act="ros-wk" data-n="7" aria-label="Following week">›</button></div>`;
+  const w0=rosOf(today()),nm=w===RWEEK1?'First roster':w===w0?'This week':w===rosNext(w0)?'Next week':'Week';
+  return `<div class="ctl" style="margin-top:20px;flex-wrap:nowrap"><button class="ghost sm" data-act="ros-wk" data-n="-7" ${w<=RWEEK1?'disabled style="opacity:.4"':''} aria-label="Previous week">‹</button><b>${nm}: ${dLong(weekDays(w)[0]||w)} to ${dLong(rosEnd(w))}</b><button class="ghost sm" data-act="ros-wk" data-n="7" aria-label="Following week">›</button></div>`;
 }
 function vRoster(){
   if(S.mode!=='sheet')return '<div class="empty"><h2 style="margin-top:0">Roster needs the Google Sheet</h2><p class="mut">Connect the sheet in Setup first.</p></div>';
@@ -765,19 +770,19 @@ function vRoster(){
 function vRosterStore(w){
   const T=staffOf(S.store),off=rosDraft(),D=weekDays(w),adm=isAdmin(),dirty=!!(S.rdr&&S.rdr[rosKeyOf()]),sv=weekSaved(S.store,w);
   const X=D.map(d=>({d,...dayDuty(S.store,d,off[d]||{},y=>off[y])}));
-  const full=D.length===7,noW=!full?[]:T.filter(p=>!D.some(d=>(off[d]||{})[p.id]==='W')),two=T.filter(p=>D.filter(d=>(off[d]||{})[p.id]==='W').length>1);
+  const D7=D.slice(-7),noW=T.filter(p=>!D7.some(d=>(off[d]||{})[p.id]==='W')),two=T.filter(p=>D7.filter(d=>(off[d]||{})[p.id]==='W').length>1);
   const lims=X.filter(x=>x.h),bad=X.filter(dutyBad);
   if(!T.length)return `<h2>Roster: ${esc(stName(S.store))}</h2><p class="mut">Add your staff in the Staff tab first.</p>`;
   return `${adm&&secured()?'<div class="ctl" style="margin-top:20px"><button class="ghost sm" data-act="ros-all">‹ All stores</button></div>':''}${weekPick(w)}
   <h2>Roster: ${esc(stName(S.store))}</h2>
-  <p class="mut">Tap a day and choose from the list. To clear it, choose Working. ${full?'Save every Friday for the next week.':'This first roster is only for 1 to 3 January. After you save it, the next one is Monday 4 to Sunday 10 January.'}${sv?` Last saved ${esc(sv.last)}.`:''}</p>
+  <p class="mut">Tap a day and choose from the list. To clear it, choose Working. ${w===RWEEK1?'This first roster is for 1 to 10 January. After that, save every Friday for the next Monday to Sunday.':'Save every Friday for the next week.'}${sv?` Last saved ${esc(sv.last)}.`:''}</p>
   ${lims.length?`<div class="banner"><b>Holiday limit:</b> only ${lims[0].cap} ${lims[0].cap>1?'people':'person'} can be off on ${lims.map(x=>`${dLong(x.d)} (${x.d<x.h.from?'day before ':''}${esc(x.h.name)})`).join(', ')}.</div>`:''}
   <p class="hint">${Object.entries(OFFT).map(([k,l])=>`<span style="white-space:nowrap;margin-right:12px"><span class="key ${k}">${k}</span> ${l}</span>`).join(' ')}</p>
-  <div class="card" style="margin-top:10px;padding:8px"><table class="rtab"><thead><tr><th>Staff</th>${weekHead(w,S.store)}</tr></thead><tbody>
+  <div class="card scroll${D.length>7?' ten':''}" style="margin-top:10px;padding:8px"><table class="rtab"><thead><tr><th>Staff</th>${weekHead(w,S.store)}</tr></thead><tbody>
   ${T.map(p=>`<tr><td>${esc(p.name)}</td>${D.map(d=>{const v=(off[d]||{})[p.id]||'',lock=!canWrite()||S.rsv||(!adm&&d<today());return `<td class="${limitDay(S.store,d)?'lim':''}"><div class="rc ${v}${lock?' off':''}">${v}<select data-act="ros-set" data-p="${esc(p.id)}" data-day="${d}" ${lock?'disabled':''} aria-label="${esc(p.name)}, ${dLong(d)}"><option value="">Working</option>${Object.entries(OFFT).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div></td>`}).join('')}</tr>`).join('')}
   </tbody><tfoot><tr><td><b>On duty</b></td>${X.map(x=>`<td class="${dutyBad(x)?'low':x.h?'lim':''}">${x.on}/${x.n}</td>`).join('')}</tr></tfoot></table></div>
   ${bad.length?`<ul class="issue" style="margin-top:12px">${bad.map(x=>`<li class="sev-r"><b>${dLong(x.d)}:</b> ${esc(dutyWhy(x))}.${x.over&&!adm?' Move someone to another day, or ask the admin.':''}</li>`).join('')}</ul>`:''}
-  ${noW.length?`<p class="hint">No week off marked: ${noW.map(p=>esc(p.name)).join(', ')}.</p>`:''}${two.length?`<p class="hint">More than one week off: ${two.map(p=>esc(p.name)).join(', ')}.</p>`:''}
+  ${noW.length?`<p class="hint">No week off marked${D.length>7?` for ${dShort(D7[0])} to ${dShort(D7[6])}`:''}: ${noW.map(p=>esc(p.name)).join(', ')}.</p>`:''}${two.length?`<p class="hint">More than one week off${D.length>7?` in ${dShort(D7[0])} to ${dShort(D7[6])}`:''}: ${two.map(p=>esc(p.name)).join(', ')}.</p>`:''}
   <div class="ctl" style="margin-top:16px"><button class="pri" data-act="ros-save" ${S.rsv||!canWrite()?'disabled':''}>${S.rsv?'Saving…':'Save roster'}</button>${dirty?'<button class="ghost" data-act="ros-undo">Discard changes</button><span class="badge b-warn">Not saved yet</span>':''}</div>
   <p class="hint">Your team has ${T.length} staff: ${offRule(T.length)}. Week offs and leaves both count. A day over the limit turns red. You can still save it, and the admin sees that day in red. The holiday limit cannot be passed without the admin.${adm?'':' Days that have passed can only be changed by the admin.'}</p>`;
 }
@@ -933,7 +938,7 @@ const A={
   'ros-all':()=>{S.rone=false;if(S.view==='roster')render(true);else location.hash='roster'},
   'ros-next':()=>{S.rweek=null;location.hash='roster'},
   'ros-open':el=>{S.store=el.dataset.s;LS.set('wit-store',S.store);S.sdraft=null;S.rweek=el.dataset.w;S.rone=true;if(S.view==='roster')render(true);else location.hash='roster';window.scrollTo(0,0)},
-  'ros-wk':el=>{S.rweek=addD(rweek(),+el.dataset.n);render(true)},
+  'ros-wk':el=>{$('#main').dataset.v='';S.rweek=+el.dataset.n<0?rosPrev(rweek()):rosNext(rweek());render(true)},
   'ros-set':el=>{
     const d=el.dataset.day,p=el.dataset.p,off=rosDraft(),day={...(off[d]||{})},v=day[p]||'',nx=el.value;
     if(nx)day[p]=nx;else delete day[p];
@@ -945,7 +950,7 @@ const A={
   'ros-save':async()=>{
     if(S.rsv)return;const k=rosKeyOf(),st=S.store,w=rweek(),off=rosDraft();S.rsv=true;render(true);
     try{const j=await api('saveRoster',{store:st,week:w,off,...rosterSpan()});S.ros=j.roster;rosAt=Date.now();delete S.rdr[k];
-      const n=weekDays(w).filter(d=>dayDuty(st,d,savedOff(st,d)).low).length;toast(n?`Roster saved. ${n} day${n>1?'s are':' is'} over the daily limit.`:w===RWEEK1&&!weekSaved(st,addD(w,7))?'Roster saved. Now update 4 to 10 January.':'Roster saved')}
+      const n=weekDays(w).filter(d=>dayDuty(st,d,savedOff(st,d)).low).length;toast(n?`Roster saved. ${n} day${n>1?'s are':' is'} over the daily limit.`:'Roster saved')}
     catch(e){toast(errMsg(e)+(e.code==='holiday_limit'?'':' Your changes are still here.'))}
     finally{S.rsv=false;render(true)}
   },
