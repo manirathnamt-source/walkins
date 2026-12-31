@@ -140,12 +140,13 @@ body.locked header{position:static}
 .rtab th:first-child,.rtab td:first-child{text-align:left;width:27%;padding-right:6px;overflow-wrap:anywhere;font-size:14px;line-height:1.2}
 .rtab th{white-space:normal;line-height:1.25}.rtab th b{color:var(--ink);font-size:15px}
 .rtab th.lim,.rtab td.lim{background:#3a3520}.rtab .low{background:var(--red);color:#fff;font-weight:700}.rtab .none{color:var(--mut)}
-.rc{width:100%;min-height:44px;padding:0;border-radius:8px;background:#0e1840;border:1px solid var(--line)}
-.rc.W{background:var(--teal);color:#08202a}.rc.P,.key.P{background:#8fa2ff;color:#0b1433}.rc.S,.key.S{background:var(--yel);color:#2a2400}.rc.E,.key.E{background:#ff9d5c;color:#2b1200}.rc:disabled{opacity:.55;cursor:default}
+.rc{position:relative;display:grid;place-items:center;width:100%;min-height:44px;border-radius:8px;background:#0e1840;border:1px solid var(--line);font-weight:700}
+.rc select{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;opacity:0;cursor:pointer}.rc select:disabled{cursor:default}.rc select option{color:#0b1433;background:#fff}
+.rc:focus-within{outline:3px solid var(--yel);outline-offset:1px}
+.rc.W{background:var(--teal);color:#08202a}.rc.P,.key.P{background:#8fa2ff;color:#0b1433}.rc.S,.key.S{background:var(--yel);color:#2a2400}.rc.E,.key.E{background:#ff9d5c;color:#2b1200}.rc.off{opacity:.55}
 .rtab tfoot td{border-bottom:0;font-size:14px;height:40px}
 .key{display:inline-block;width:22px;text-align:center;border-radius:5px;font-weight:700}
 .key.W{background:var(--teal);color:#08202a}.key.R{background:var(--red);color:#fff}.key.H{background:#3a3520}
-.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.pick button{border-radius:999px;min-height:42px;padding:0 14px 0 8px;font-size:14px;border:2px solid var(--line);background:var(--pan);display:inline-flex;align-items:center;gap:7px}.pick button[aria-pressed=true]{border-color:var(--ink);background:var(--pan2)}
 .wide .rtab{min-width:620px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -705,11 +706,11 @@ function vRosterStore(w){
   if(!T.length)return `<h2>Roster: ${esc(stName(S.store))}</h2><p class="mut">Add your staff in the Staff tab first.</p>`;
   return `${adm&&secured()?'<div class="ctl" style="margin-top:20px"><button class="ghost sm" data-act="ros-all">‹ All stores</button></div>':''}${weekPick(w)}
   <h2>Roster: ${esc(stName(S.store))}</h2>
-  <p class="mut">Choose the type, then tap the day for each person. Tap the day again to clear it. Save every Friday for the next week.${sv?` Last saved ${esc(sv.last)}.`:''}</p>
+  <p class="mut">Tap a day and choose from the list. To clear it, choose Working. Save every Friday for the next week.${sv?` Last saved ${esc(sv.last)}.`:''}</p>
   ${lims.length?`<div class="banner"><b>Holiday limit:</b> only ${lims[0].cap} ${lims[0].cap>1?'people':'person'} can be off on ${lims.map(x=>`${dLong(x.d)} (${x.d<x.h.from?'day before ':''}${esc(x.h.name)})`).join(', ')}.</div>`:''}
-  <div class="pick" role="group" aria-label="Type to mark">${Object.entries(OFFT).map(([k,l])=>`<button data-act="ros-type" data-k="${k}" aria-pressed="${(S.rtype||'W')===k}"><span class="key ${k}">${k}</span>${l}</button>`).join('')}</div>
+  <p class="hint">${Object.entries(OFFT).map(([k,l])=>`<span style="white-space:nowrap;margin-right:12px"><span class="key ${k}">${k}</span> ${l}</span>`).join(' ')}</p>
   <div class="card" style="margin-top:10px;padding:8px"><table class="rtab"><thead><tr><th>Staff</th>${weekHead(w,S.store)}</tr></thead><tbody>
-  ${T.map(p=>`<tr><td>${esc(p.name)}</td>${D.map(d=>{const v=(off[d]||{})[p.id]||'',lock=!canWrite()||S.rsv||(!adm&&d<today());return `<td class="${limitDay(S.store,d)?'lim':''}"><button class="rc ${v}" data-act="ros-tap" data-p="${esc(p.id)}" data-day="${d}" ${lock?'disabled':''} aria-label="${esc(p.name)}, ${dLong(d)}: ${v?OFFT[v].toLowerCase():'working'}">${v}</button></td>`}).join('')}</tr>`).join('')}
+  ${T.map(p=>`<tr><td>${esc(p.name)}</td>${D.map(d=>{const v=(off[d]||{})[p.id]||'',lock=!canWrite()||S.rsv||(!adm&&d<today());return `<td class="${limitDay(S.store,d)?'lim':''}"><div class="rc ${v}${lock?' off':''}">${v}<select data-act="ros-set" data-p="${esc(p.id)}" data-day="${d}" ${lock?'disabled':''} aria-label="${esc(p.name)}, ${dLong(d)}"><option value="">Working</option>${Object.entries(OFFT).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div></td>`}).join('')}</tr>`).join('')}
   </tbody><tfoot><tr><td><b>On duty</b></td>${X.map(x=>`<td class="${dutyBad(x)?'low':x.h?'lim':''}">${x.on}/${x.n}</td>`).join('')}</tr></tfoot></table></div>
   ${bad.length?`<ul class="issue" style="margin-top:12px">${bad.map(x=>`<li class="sev-r"><b>${dLong(x.d)}:</b> ${esc(dutyWhy(x))}.${x.over&&!adm?' Move someone to another day, or ask the admin.':''}</li>`).join('')}</ul>`:''}
   ${noW.length?`<p class="hint">No week off marked: ${noW.map(p=>esc(p.name)).join(', ')}.</p>`:''}${two.length?`<p class="hint">More than one week off: ${two.map(p=>esc(p.name)).join(', ')}.</p>`:''}
@@ -868,15 +869,13 @@ const A={
   'ros-next':()=>{S.rweek=null;location.hash='roster'},
   'ros-open':el=>{S.store=el.dataset.s;LS.set('wit-store',S.store);S.sdraft=null;S.rweek=el.dataset.w;S.rone=true;if(S.view==='roster')render(true);else location.hash='roster';window.scrollTo(0,0)},
   'ros-wk':el=>{S.rweek=addD(rweek(),+el.dataset.n);render(true)},
-  'ros-tap':el=>{
-    const d=el.dataset.day,p=el.dataset.p,off=rosDraft(),day={...(off[d]||{})},v=day[p]||'',ty=S.rtype||'W',nx=v===ty?'':ty;
+  'ros-set':el=>{
+    const d=el.dataset.day,p=el.dataset.p,off=rosDraft(),day={...(off[d]||{})},v=day[p]||'',nx=el.value;
     if(nx)day[p]=nx;else delete day[p];
-    const x=dayDuty(S.store,d,day);
-    if(!v&&x.over&&!isAdmin()){toast(`${dLong(d)}: only ${x.cap} can be off (${x.h.name}). Ask the admin if you need more.`);return}
-    S.rdr[rosKeyOf()]={...off,[d]:day};const at=[p,d];render(true);
-    const b=[...document.querySelectorAll('.rc')].find(b=>b.dataset.p===at[0]&&b.dataset.day===at[1]);if(b)b.focus({preventScroll:true});
+    const x=dayDuty(S.store,d,day);el.blur();
+    if(nx&&!v&&x.over&&!isAdmin()){toast(`${dLong(d)}: only ${x.cap} can be off (${x.h.name}). Ask the admin if you need more.`);render(true);return}
+    S.rdr[rosKeyOf()]={...off,[d]:day};render(true);
   },
-  'ros-type':el=>{S.rtype=el.dataset.k;render(true)},
   'ros-undo':()=>{delete S.rdr[rosKeyOf()];render(true)},
   'ros-save':async()=>{
     if(S.rsv)return;const k=rosKeyOf(),st=S.store,w=rweek(),off=rosDraft();S.rsv=true;render(true);
@@ -983,6 +982,7 @@ document.addEventListener('change',e=>{
   if(a==='link'&&el.value){const b=dayDoc(S.store,S.date).b[el.dataset.b];if(b)patch(S.store,S.date,{w:{[el.value]:{o:'sold',b:b.n,a:num(b.a),r:''}}});el.blur();return}
   if(a==='rfrom'||a==='rto'){const f=$('#r-from').value,t=$('#r-to').value;if(f&&t){S.range={from:f<=t?f:t,to:f<=t?t:f,k:''};el.blur();render(true)}return}
   if(a==='rstore'){S.rstore=el.value;el.blur();render(true);return}
+  if(a==='ros-set'){A['ros-set'](el);return}
   if(a==='rcm'){S.rcm=el.value;el.blur();render(true);return}
   if(el.dataset.sd==='active'&&S.sdraft){S.sdraft[+el.dataset.i].active=el.checked;return}
   if(d==='sstore'){S.draft.staff[+el.dataset.i].store=el.value}
