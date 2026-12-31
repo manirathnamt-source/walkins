@@ -91,3 +91,7 @@ Data is saved in three tabs the script creates on first use: `Roster`, `Roster w
 ## Shifts
 
 In the **Staff** tab each person has a shift (First, Middle, Closing or Part timer) and a fixed login and logout time. They are saved with the staff list and sent only to the admin and that person's own store.
+
+## Hourly
+
+The **Hourly** tab shows walk-ins, bills, conversion and sales for each hour, for one store or all. Walk-ins count in the hour they were tapped, bills in the hour they were billed. Stores with more bills than walk-ins, or with half or more of their walk-ins tapped in quick bursts (4 or more, each within 20 seconds), are named and left out of the busiest hour and the combined conversion.

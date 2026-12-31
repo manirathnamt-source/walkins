@@ -150,6 +150,16 @@ body.locked header{position:static}
 .key{display:inline-block;width:22px;text-align:center;border-radius:5px;font-weight:700}
 .key.W{background:var(--teal);color:#08202a}.key.R{background:var(--red);color:#fff}.key.H{background:#3a3520}
 .wide .rtab{min-width:620px}
+.hb{display:flex;height:190px;border-bottom:1px solid var(--line);margin-top:14px}
+.hb>div{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;position:relative;padding:18px 3px 0;border-radius:6px 6px 0 0}
+.hb>div:hover,.hb>div:focus{background:#ffffff12;outline:0}.hb>div:focus-visible{outline:2px solid var(--yel)}
+.hb i{display:block;flex:0 1 22px;border-radius:4px 4px 0 0;position:relative}.hb i.w{background:#5b70f0}.hb i.s{background:#2ba3a8}
+.hb i b{font-style:normal;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;color:var(--ink)}
+.hb .tip{display:none;position:absolute;top:0;z-index:3;background:#fff;color:#0b1433;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;white-space:nowrap;pointer-events:none;box-shadow:0 6px 20px #0008}
+.hb>div:hover .tip,.hb>div:focus .tip{display:block}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.hgrid{border-collapse:separate;border-spacing:2px;min-width:860px}.hgrid th{padding:4px;text-align:center}.hgrid td{padding:6px 4px;text-align:center;border:0;border-radius:4px;font-size:14px}.hgrid th:first-child,.hgrid td:first-child{text-align:left;position:sticky;left:0;background:var(--pan);width:210px;z-index:1}
+@media(max-width:600px){.hgrid th:first-child,.hgrid td:first-child{width:118px;min-width:118px}.hgrid{min-width:760px}.hgrid .lnk{font-size:13px;line-height:1.2}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -171,6 +181,7 @@ body.locked header{position:static}
     <a href="#roster" data-v="roster">Roster</a>
     <a href="#bills" data-v="bills">Bills &amp; matching</a>
     <a href="#report" data-v="report">Staff conversion</a>
+    <a href="#hourly" data-v="hourly">Hourly</a>
     <a href="#staff" data-v="staff">Staff</a>
     <a href="#setup" data-v="setup">Setup</a>
   </nav></div>
@@ -239,6 +250,7 @@ async function init(){
 function scope(){
   if(S.view==='dash')return{from:S.range.from,to:S.range.to,store:'all'};
   if(S.view==='check')return{from:S.date,to:S.date,store:'all'};
+  if(S.view==='hourly')return{from:S.range.from,to:S.range.to,store:isAdmin()?'all':S.store};
   if(S.view==='report')return{from:S.range.from,to:S.range.to,store:S.rstore==='all'&&isAdmin()?'all':S.store};
   return{from:S.date,to:S.date,store:S.store};
 }
@@ -362,7 +374,7 @@ function render(force){
   if(S.view==='setup'&&!isAdmin()){location.hash='floor';return}
   if(S.view==='setup'){m.innerHTML=vSetup();return}
   if(!S.cfg||!stores().length){m.innerHTML=vEmpty();return}
-  m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='roster'?vRoster():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
+  m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='roster'?vRoster():S.view==='hourly'?vHourly():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
 }
 $('#main').addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!$('#main').contains(document.activeElement))render()},50));
 
@@ -519,6 +531,61 @@ function aggregate(from,to,which){
       const h=parseInt(String(b.tm||'').slice(0,2),10);if(h>=0&&h<24){const H=hours[h]||(hours[h]={w:0,s:0});H.s++}});
   }
   return{R:Object.values(R),tot,reasons,hours,days:days.size};
+}
+/* ---------- hourly ---------- */
+const h12=h=>(h%12||12)+(h<12?' AM':' PM'),hSpan=h=>(h%12||12)+(h===11?' AM':h===23?' PM':'')+'–'+((h+1)%12||12)+(h+1<12||h+1===24?' AM':' PM');
+/** Taps made one after another (4 or more, each within 20 seconds of the last): entered together later, not as customers came. */
+function burst(ts){ts=ts.slice().sort((a,b)=>a-b);let n=0;for(let i=0;i<ts.length;){let j=i;while(j+1<ts.length&&ts[j+1]-ts[j]<=20000)j++;if(j-i>=3)n+=j-i+1;i=j+1}return n}
+/** Hour by hour for one store. w, s, a: all walk-ins, bills and sales. cw, cs: only days in the sales report, which is what conversion uses. */
+function hourStore(id,from,to,anyPos){
+  const o={id,w:0,s:0,a:0,cw:0,cs:0,b:0,H:{}},days=new Set(),h_=h=>o.H[h]||(o.H[h]={w:0,s:0,a:0,cw:0,cs:0});
+  for(const k in S.days){const d=S.days[k];if(!d||d.store!==id||d.date<from||d.date>to)continue;
+    const{W,B,pos}=dayInfo(d),C=W.filter(w=>w.o!=='x'&&w.o!=='v'),use=pos||!anyPos;if(C.length||B.length)days.add(d.date);
+    o.b+=burst(C.filter(w=>!w.late).map(w=>w.t))+C.filter(w=>w.late).length;
+    const sale=(h,a)=>{const x=h_(h);x.s++;x.a+=a;o.s++;o.a+=a;if(use){x.cs++;o.cs++}};
+    C.forEach(w=>{const h=new Date(w.t).getHours(),x=h_(h);x.w++;o.w++;if(use){x.cw++;o.cw++}if(w.o==='sold'&&!pos)sale(h,w.amt)});
+    B.forEach(b=>{const h=parseInt(String(b.tm||'').slice(0,2),10);if(h>=0&&h<24)sale(h,num(b.a))});
+  }
+  o.days=days;o.miss=o.cs>o.cw;o.late=o.w>0&&o.b*2>=o.w;return o;
+}
+const hConv=x=>x&&x.cw&&x.cs<=x.cw?Math.round(x.cs*100/x.cw):null;
+function vHourly(){
+  const{from,to,k}=S.range,adm=isAdmin()&&secured(),cms=[...new Set(stores().map(s=>s.cm).filter(Boolean))].sort();if(!cms.includes(S.rcm))S.rcm='';
+  const one=adm?(S.hst&&stores().some(s=>s.id===S.hst)?S.hst:''):S.store,L=one?stores().filter(s=>s.id===one):stores().filter(s=>!S.rcm||s.cm===S.rcm);
+  let anyPos=false;for(const q in S.days){const d=S.days[q];if(d&&d.date>=from&&d.date<=to&&L.some(s=>s.id===d.store)&&dayInfo(d).pos){anyPos=true;break}}
+  const P=L.map(s=>({...hourStore(s.id,from,to,anyPos),s})),bad=P.filter(p=>p.miss||p.late),good=one?P:P.filter(p=>!p.miss&&!p.late);
+  const T={},days=new Set(),z=()=>({w:0,s:0,a:0,cw:0,cs:0,g:0}),tot=z();
+  P.forEach(p=>{p.days.forEach(d=>days.add(d));for(const h in p.H){const x=T[h]||(T[h]=z());for(const f of['w','s','a']){x[f]+=p.H[h][f];tot[f]+=p.H[h][f]}}});
+  good.forEach(p=>{for(const h in p.H)T[h].g+=p.H[h].w;for(const h in p.H)for(const f of['cw','cs']){T[h][f]+=p.H[h][f];tot[f]+=p.H[h][f]}});
+  const hs=Object.keys(T).map(Number),HR=[];if(hs.length)for(let h=Math.min(...hs);h<=Math.max(...hs);h++){HR.push(h);T[h]=T[h]||z()}
+  const max=Math.max(1,...HR.map(h=>Math.max(T[h].w,T[h].s))),nd=Math.max(1,days.size);
+  const top=HR.slice().sort((a,b)=>T[b].g-T[a].g||T[b].w-T[a].w)[0],peak=HR.slice().sort((a,b)=>T[b].w-T[a].w)[0],R=HR.filter(h=>T[h].cw>=10&&T[h].cw>=tot.cw*.03&&hConv(T[h])!=null).sort((a,b)=>hConv(T[b])-hConv(T[a])),hi=R[0],lo=R[R.length-1];
+  const chips=[['today','Today'],['yday','Yesterday'],['7d','Last 7 days'],['mtd','This month'],['lm','Last month']].map(([v,l])=>`<button class="chip${k===v?' on':''}" data-act="range" data-k="${v}">${l}</button>`).join('');
+  const m=S.hm||'w',mx=Math.max(1,...P.flatMap(p=>HR.map(h=>(p.H[h]||{})[m]||0)));
+  const cell=(p,h)=>{const x=p.H[h];if(m==='c'){const c=hConv(x);return c==null?`<td class="mut">${x&&x.cs>x.cw?'*':'–'}</td>`:`<td style="background:rgba(43,163,168,${(.08+.72*Math.min(1,c/100)).toFixed(2)})" title="${x.cs} bills of ${x.cw} walk-ins">${c}%</td>`}
+    const v=x?x[m]:0;return v?`<td style="background:rgba(91,112,240,${(.08+.72*v/mx).toFixed(2)})">${v}</td>`:'<td class="mut">–</td>'};
+  const why=p=>[p.miss?'more bills than walk-ins':'',p.late?`${Math.round(p.b*100/p.w)}% of walk-ins entered together`:''].filter(Boolean).join(', ');
+  return `<div class="ctl" style="margin-top:20px">${chips}</div>
+  <div class="ctl" style="margin-top:10px"><div><label for="r-from">From</label><input id="r-from" type="date" value="${from}" data-act="rfrom"></div><div><label for="r-to">To</label><input id="r-to" type="date" value="${to}" data-act="rto"></div>
+  ${adm?`<div><label for="h-st">Store</label><select id="h-st" data-act="hst"><option value="">All stores</option>${stores().map(s=>`<option value="${esc(s.id)}"${s.id===one?' selected':''}>${esc(s.name)}</option>`).join('')}</select></div>${!one&&cms.length?`<div><label for="r-cm">Cluster manager</label><select id="r-cm" data-act="rcm"><option value="">All</option>${cms.map(c=>`<option${c===S.rcm?' selected':''}>${esc(c)}</option>`).join('')}</select></div>`:''}`:''}</div>
+  <h2>${!S.daysLoaded?'Loading…':tot.w||tot.s?`${one?esc(stName(one)):S.rcm?esc(S.rcm)+'’s stores':'All stores'}: busiest at ${hSpan(top)}`:'No walk-ins in this period'}</h2>
+  ${HR.length?`<div class="kpis">
+    <div class="kpi"><span>Busiest hour</span><b>${hSpan(top)}</b><span>${T[top].g||T[top].w} walk-ins${!one&&bad.length?` in ${good.length} stores`:''}</span></div>
+    <div class="kpi hi"><span>Best conversion</span><b>${hi!=null?hSpan(hi):'–'}</b><span>${hi!=null?hConv(T[hi])+'%':'Not enough data'}</span></div>
+    <div class="kpi lo"><span>Lowest conversion</span><b>${lo!=null&&lo!==hi?hSpan(lo):'–'}</b><span>${lo!=null&&lo!==hi?hConv(T[lo])+'%':'Not enough data'}</span></div>
+  </div>
+  ${bad.length?`<div class="banner"><b>${one?'These hours are not reliable':`${bad.length} of ${P.length} stores are left out of the busiest hour and conversion`}:</b> ${one?esc(why(bad[0])):bad.map(p=>`${esc(p.s.name)} (${esc(why(p))})`).join('; ')}. Hourly figures are right only when staff tap as each customer walks in.</div>`:''}
+  <div class="card" style="margin-top:16px"><div class="hint" style="margin:0"><span class="sw" style="background:#5b70f0"></span>Walk-ins &nbsp; <span class="sw" style="background:#2ba3a8"></span>Bills</div>
+    <div class="hb">${HR.map((h,i)=>{const x=T[h],c=hConv(x);return `<div tabindex="0" aria-label="${hSpan(h)}: ${x.w} walk-ins, ${x.s} bills"><i class="w" style="height:${x.w*100/max}%">${h===peak?`<b>${x.w}</b>`:''}</i><i class="s" style="height:${x.s*100/max}%"></i><span class="tip" style="${i<HR.length/2?'left':'right'}:0"><b>${hSpan(h)}</b><br>${x.w} walk-ins<br>${x.s} bills${c!=null?`<br>${c}% conversion`:''}</span></div>`}).join('')}</div>
+    <div class="hlab">${HR.map(h=>`<span>${h%12||12}<br>${h<12?'AM':'PM'}</span>`).join('')}</div></div>
+  <h3>Hour by hour</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Hour</th><th class="num">Walk-ins</th>${nd>1?'<th class="num">Walk-ins per day</th>':''}<th class="num">Bills</th><th>Conversion</th><th class="num">Sales</th></tr></thead><tbody>
+  ${HR.map(h=>{const x=T[h],c=hConv(x);return `<tr><td><b>${hSpan(h)}</b></td><td class="num">${x.w}</td>${nd>1?`<td class="num">${(x.w/nd).toFixed(1)}</td>`:''}<td class="num">${x.s}</td><td>${c!=null?`<div style="display:flex;gap:8px;align-items:center"><b style="width:3em">${c}%</b><div class="bar" style="flex:1"><i style="width:${c}%"></i></div></div>`:x.cs>x.cw?'<span class="mut">More bills than walk-ins</span>':'–'}</td><td class="num">${inr(x.a)}</td></tr>`}).join('')}
+  <tr><td><b>Total</b></td><td class="num"><b>${tot.w}</b></td>${nd>1?`<td class="num"><b>${(tot.w/nd).toFixed(1)}</b></td>`:''}<td class="num"><b>${tot.s}</b></td><td><b>${hConv(tot)!=null?hConv(tot)+'%':'–'}</b></td><td class="num"><b>${inr(tot.a)}</b></td></tr></tbody></table></div>
+  <p class="hint">Walk-ins are counted in the hour they were tapped, bills in the hour they were billed. A customer who walks in at 6:50 and pays at 7:10 is a walk-in for 6–7 and a bill for 7–8. ${anyPos?'Conversion uses only days that are in the sales report.':'The sales report is not loaded for these days, so bills are the walk-ins marked Billed.'}</p>
+  ${!one?`<h3>Store by hour</h3><div class="ctl">${[['w','Walk-ins'],['s','Bills'],['c','Conversion']].map(([v,l])=>`<button class="chip${m===v?' on':''}" data-act="hm" data-k="${v}">${l}</button>`).join('')}</div>
+  <div class="card scroll" style="padding:8px;margin-top:10px"><table class="hgrid"><thead><tr><th>Store</th>${HR.map(h=>`<th>${h12(h)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${P.slice().sort((a,b)=>b.w-a.w).map(p=>`<tr><td><button class="lnk" data-act="hopen" data-s="${esc(p.id)}">${esc(p.s.name)}</button>${p.miss||p.late?' <span class="badge b-warn" title="'+esc(why(p))+'">Check</span>':''}</td>${HR.map(h=>cell(p,h)).join('')}<td><b>${m==='c'?(hConv(p)!=null?hConv(p)+'%':'*'):p[m]}</b></td></tr>`).join('')}</tbody></table></div>
+  <p class="hint">Darker to brighter means low to high.${m==='c'?' * means more bills than walk-ins in that hour.':''} “Check” marks stores whose walk-ins are missing or were mostly entered together, so their hours are not reliable. Click a store to see only that store.</p>`:''}`:''}`;
 }
 function vReport(dash){
   const{from,to,k}=S.range;subDays(from<firstOfPrevMonth()?from:firstOfPrevMonth());
@@ -808,7 +875,7 @@ const A={
     if(sel!=='admin'){S.store=sel;LS.set('wit-store',sel)}
     document.activeElement.blur();location.hash='floor';render(true);
   },
-  logout:()=>{S.login=null;S.ros=null;S.rdr=null;S.rone=false;S.rweek=null;try{localStorage.removeItem('wit-login')}catch(e){}S.draft=null;render(true)},
+  logout:()=>{S.login=null;S.hst='';S.ros=null;S.rdr=null;S.rone=false;S.rweek=null;try{localStorage.removeItem('wit-login')}catch(e){}S.draft=null;render(true)},
   nopins:()=>{S.draft.adminPin='';S.draft.secured=false;S.draft.clearPins=true;S.draft.stores.forEach(s=>s.hasPin=false);S.draft.stores.forEach(s=>{delete s.pin;delete s.newpin});toast('Logins turn off when you save');render(true)},
   'go-setup':()=>{location.hash='setup'},
   'to-today':()=>{S.date=today();S.dateManual=false;render(true)},
@@ -902,6 +969,8 @@ const A={
   },
   'hol-del':async el=>{if(S.busy)return;S.busy=true;el.disabled=true;const h=S.ros.holidays.find(x=>x.id===el.dataset.id);
     try{const j=await api('delHoliday',{id:el.dataset.id,...rosterSpan()});S.ros=j.roster;toast('Holiday removed','Undo',()=>api('addHoliday',{holiday:h,...rosterSpan()}).then(j=>{S.ros=j.roster;render(true)},e=>toast(errMsg(e))))}catch(e){toast(errMsg(e))}finally{S.busy=false;render(true)}},
+  hm:el=>{S.hm=el.dataset.k;render(true)},
+  hopen:el=>{S.hst=el.dataset.s;render(true);window.scrollTo(0,0)},
   drill:el=>{S.store=el.dataset.s;LS.set('wit-store',S.store);S.rstore='cur';location.hash='report'},
   'to-dash':()=>{location.hash='dash'},
   'refresh-sales':async el=>{if(S.busy)return;S.busy=true;el.disabled=true;try{await api('refreshSales');S.days={};lastScope='';await pull();toast('Sales data refreshed')}catch(e){toast(errMsg(e))}finally{S.busy=false;el.disabled=false}},
@@ -994,7 +1063,7 @@ function sampleDay(store,date,c){
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.tagName==='SELECT'||el.tagName==='INPUT')return;const f=A[el.dataset.act];if(f){e.preventDefault();f(el)}});
 document.addEventListener('change',e=>{
   const el=e.target;
-  if(el.id==='store'){S.store=el.value;LS.set('wit-store',S.store);S.exp=null;S.sdraft=null;S.rone=true;render(true);return}
+  if(el.id==='store'){S.store=el.value;LS.set('wit-store',S.store);S.exp=null;S.sdraft=null;S.rone=true;if(S.view==='hourly')S.hst=S.store;render(true);return}
   if(el.id==='date'){if(el.value){S.date=el.value>today()?today():el.value;S.dateManual=S.date!==today();subDays(S.date<firstOfPrevMonth()?S.date:firstOfPrevMonth())}S.exp=null;render(true);return}
   const a=el.dataset.act,d=el.dataset.d;
   if(a==='reassign'){patch(S.store,S.date,{w:{[el.dataset.w]:{s:el.value}}});el.blur();toast('Walk-in moved to '+sName(el.value));return}
@@ -1002,6 +1071,7 @@ document.addEventListener('change',e=>{
   if(a==='rfrom'||a==='rto'){const f=$('#r-from').value,t=$('#r-to').value;if(f&&t){S.range={from:f<=t?f:t,to:f<=t?t:f,k:''};el.blur();render(true)}return}
   if(a==='rstore'){S.rstore=el.value;el.blur();render(true);return}
   if(a==='ros-set'){A['ros-set'](el);return}
+  if(a==='hst'){S.hst=el.value;el.blur();render(true);return}
   if(a==='rcm'){S.rcm=el.value;el.blur();render(true);return}
   if(el.dataset.sd==='shift'&&S.sdraft){
     const s=S.sdraft[+el.dataset.i],m=el.value&&S.sdraft.find(x=>x!==s&&!x.removed&&x.shift===el.value&&x.in&&x.out);
@@ -1058,7 +1128,7 @@ document.addEventListener('submit',e=>{
     document.activeElement.blur();patch(S.store,S.date,{b:{[bkey(bn)]:rec}}).then(()=>toast(`Bill ${bn} added`));
   }
 });
-function route(){const v=(location.hash||'').slice(1);S.view=['dash','check','floor','bills','report','staff','roster','setup'].includes(v)?v:(S.cfg&&secured()&&isAdmin()?'dash':'floor');if((S.view==='dash'||S.view==='check')&&S.cfg&&!isAdmin())S.view='floor';if(S.view!=='staff')S.sdraft=null;if(S.view==='setup'&&S.cfg&&!isAdmin()){location.replace('#floor');return}if(S.view!=='setup')S.draft=null;S.exp=null;render(true)}
+function route(){const v=(location.hash||'').slice(1);S.view=['dash','check','floor','bills','report','staff','roster','hourly','setup'].includes(v)?v:(S.cfg&&secured()&&isAdmin()?'dash':'floor');if((S.view==='dash'||S.view==='check')&&S.cfg&&!isAdmin())S.view='floor';if(S.view!=='staff')S.sdraft=null;if(S.view==='setup'&&S.cfg&&!isAdmin()){location.replace('#floor');return}if(S.view!=='setup')S.draft=null;S.exp=null;render(true)}
 window.addEventListener('hashchange',route);
 /* The date follows today: a page left open overnight moves to the new day by itself.
    A date someone picked by hand (to review a past day) stays until Back to today. */
