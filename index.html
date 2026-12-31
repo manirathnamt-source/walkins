@@ -642,8 +642,12 @@ function vStaff(){
 /* ---------- roster ---------- */
 const OFFT={W:'Week off',P:'Paid leave',S:'Sick leave',E:'Emergency leave'};
 const weekOf=d=>addD(d,-((pd(d).getDay()+6)%7));
-const rweek=()=>S.rweek||addD(weekOf(today()),7);
-const weekDays=w=>[0,1,2,3,4,5,6].map(i=>addD(w,i));
+/* The roster starts on Friday 1 January 2027, so its first week is only 1 to 3 January. Every later week is Monday to Sunday. */
+const RSTART='2027-01-01',RWEEK1=weekOf(RSTART);
+/** The first short week is still to be filled in: for a store until it saves it, for the admin's list until 1 January is over. */
+const firstDue=()=>today()<addD(RWEEK1,7)&&(isAdmin()&&!S.rone?today()<=RSTART:!weekSaved(S.store,RWEEK1));
+const rweek=()=>S.rweek||(firstDue()?RWEEK1:addD(weekOf(today()),7));
+const weekDays=w=>[0,1,2,3,4,5,6].map(i=>addD(w,i)).filter(d=>d>=RSTART);
 const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const dShort=d=>{const x=pd(d);return x.getDate()+' '+MN[x.getMonth()]},dLong=d=>DN[pd(d).getDay()]+' '+dShort(d);
 const stateOf=st=>/^\s*(KCH|TRV)\b/i.test(stName(st))?'Kerala':'Karnataka';
@@ -661,9 +665,11 @@ function dayDuty(st,d,off){
 const dutyBad=x=>x.low||x.over;
 const dutyWhy=x=>[x.over?`${x.off} off, only ${x.cap} allowed (${x.h.name})`:'',x.low?`${x.on} of ${x.n} on duty (${Math.round(x.on*100/x.n)}%)`:''].filter(Boolean).join('; ');
 function rosterNudge(){
-  if(!S.ros||![5,6,0].includes(new Date().getDay()))return '';
-  const w=addD(weekOf(today()),7);if(weekSaved(S.store,w))return '';
-  return `<div class="banner"><b>Next week’s roster is not updated.</b> Mark week offs and leaves for ${dShort(w)} to ${dShort(addD(w,6))}. <button class="sm pri" data-act="ros-next">Update roster</button></div>`;
+  if(!S.ros)return '';
+  const first=today()<addD(RWEEK1,7)&&!weekSaved(S.store,RWEEK1);
+  if(!first&&![5,6,0].includes(new Date().getDay()))return '';
+  const w=first?RWEEK1:addD(weekOf(today()),7);if(weekSaved(S.store,w))return '';
+  return `<div class="banner"><b>${first?'This week’s':'Next week’s'} roster is not updated.</b> Mark week offs and leaves for ${dShort(weekDays(w)[0])} to ${dShort(addD(w,6))}. <button class="sm pri" data-act="ros-next">Update roster</button></div>`;
 }
 function weekHead(w,st){return weekDays(w).map(d=>{const h=st&&limitDay(st,d);return `<th class="${h?'lim':''}"${h?` title="${esc(h.name)}"`:''}>${DN[pd(d).getDay()]}<br><b>${pd(d).getDate()}</b></th>`}).join('')}
 function dutyRow(s,w){
@@ -680,6 +686,7 @@ function rosterDash(L){
   const pend=L.filter(s=>!weekSaved(s.id,w1)),wd=new Date().getDay(),due=wd===5?'due today':wd===6||wd===0?'late':'due Friday';
   return `<h3>Staff roster</h3>
   ${bad.length?`<div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Store</th><th class="num">On duty</th><th>Why</th><th>Off</th></tr></thead><tbody>${bad.map(({s,d,x})=>`<tr><td><b>${dLong(d)}</b></td><td><button class="lnk" data-act="ros-open" data-s="${esc(s.id)}" data-w="${weekOf(d)}">${esc(s.name)}</button></td><td class="num"><span class="badge b-bad">${x.on} of ${x.n}</span></td><td>${esc([x.over?`Holiday limit is ${x.cap} off (${x.h.name})`:'',x.low?'Below 80%':''].filter(Boolean).join('; '))}</td><td>${esc(x.names.join(', '))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">No store goes below 80% or over the holiday limit in the rosters saved for this week and next week.</p>'}
+  ${today()<addD(RWEEK1,7)?(P=>`<p class="hint"><b>This week (1 Jan to 3 Jan):</b> ${L.length-P.length} of ${L.length} stores updated.${P.length?` Not updated: ${P.map(s=>esc(s.name)).join(', ')}.`:''}</p>`)(L.filter(s=>!weekSaved(s.id,RWEEK1))):''}
   <p class="hint"><b>Next week (${dShort(w1)} to ${dShort(addD(w1,6))}):</b> ${L.length-pend.length} of ${L.length} stores updated.${pend.length?` Not updated (${due}): ${pend.map(s=>esc(s.name)).join(', ')}.`:''} <button class="lnk" data-act="ros-all">Open roster</button></p>`;
 }
 const rosKeyOf=()=>S.store+'|'+rweek();
@@ -690,7 +697,7 @@ function rosDraft(){
 }
 function weekPick(w){
   const w0=weekOf(today()),nm=w===w0?'This week':w===addD(w0,7)?'Next week':'Week';
-  return `<div class="ctl" style="margin-top:20px;flex-wrap:nowrap"><button class="ghost sm" data-act="ros-wk" data-n="-7" aria-label="Previous week">‹</button><b>${nm}: ${dLong(w)} to ${dLong(addD(w,6))}</b><button class="ghost sm" data-act="ros-wk" data-n="7" aria-label="Following week">›</button></div>`;
+  return `<div class="ctl" style="margin-top:20px;flex-wrap:nowrap"><button class="ghost sm" data-act="ros-wk" data-n="-7" ${w<=RWEEK1?'disabled style="opacity:.4"':''} aria-label="Previous week">‹</button><b>${nm}: ${dLong(weekDays(w)[0]||w)} to ${dLong(addD(w,6))}</b><button class="ghost sm" data-act="ros-wk" data-n="7" aria-label="Following week">›</button></div>`;
 }
 function vRoster(){
   if(S.mode!=='sheet')return '<div class="empty"><h2 style="margin-top:0">Roster needs the Google Sheet</h2><p class="mut">Connect the sheet in Setup first.</p></div>';
@@ -701,12 +708,12 @@ function vRoster(){
 function vRosterStore(w){
   const T=staffOf(S.store),off=rosDraft(),D=weekDays(w),adm=isAdmin(),dirty=!!(S.rdr&&S.rdr[rosKeyOf()]),sv=weekSaved(S.store,w);
   const X=D.map(d=>({d,...dayDuty(S.store,d,off[d]||{})}));
-  const noW=T.filter(p=>!D.some(d=>(off[d]||{})[p.id]==='W')),two=T.filter(p=>D.filter(d=>(off[d]||{})[p.id]==='W').length>1);
+  const full=D.length===7,noW=!full?[]:T.filter(p=>!D.some(d=>(off[d]||{})[p.id]==='W')),two=T.filter(p=>D.filter(d=>(off[d]||{})[p.id]==='W').length>1);
   const lims=X.filter(x=>x.h),bad=X.filter(dutyBad);
   if(!T.length)return `<h2>Roster: ${esc(stName(S.store))}</h2><p class="mut">Add your staff in the Staff tab first.</p>`;
   return `${adm&&secured()?'<div class="ctl" style="margin-top:20px"><button class="ghost sm" data-act="ros-all">‹ All stores</button></div>':''}${weekPick(w)}
   <h2>Roster: ${esc(stName(S.store))}</h2>
-  <p class="mut">Tap a day and choose from the list. To clear it, choose Working. Save every Friday for the next week.${sv?` Last saved ${esc(sv.last)}.`:''}</p>
+  <p class="mut">Tap a day and choose from the list. To clear it, choose Working. ${full?'Save every Friday for the next week.':'This first roster is only for 1 to 3 January. After you save it, the next one is Monday 4 to Sunday 10 January.'}${sv?` Last saved ${esc(sv.last)}.`:''}</p>
   ${lims.length?`<div class="banner"><b>Holiday limit:</b> only ${lims[0].cap} ${lims[0].cap>1?'people':'person'} can be off on ${lims.map(x=>`${dLong(x.d)} (${x.d<x.h.from?'day before ':''}${esc(x.h.name)})`).join(', ')}.</div>`:''}
   <p class="hint">${Object.entries(OFFT).map(([k,l])=>`<span style="white-space:nowrap;margin-right:12px"><span class="key ${k}">${k}</span> ${l}</span>`).join(' ')}</p>
   <div class="card" style="margin-top:10px;padding:8px"><table class="rtab"><thead><tr><th>Staff</th>${weekHead(w,S.store)}</tr></thead><tbody>
@@ -880,7 +887,7 @@ const A={
   'ros-save':async()=>{
     if(S.rsv)return;const k=rosKeyOf(),st=S.store,w=rweek(),off=rosDraft();S.rsv=true;render(true);
     try{const j=await api('saveRoster',{store:st,week:w,off,...rosterSpan()});S.ros=j.roster;rosAt=Date.now();delete S.rdr[k];
-      const n=weekDays(w).filter(d=>dayDuty(st,d,savedOff(st,d)).low).length;toast(n?`Roster saved. ${n} day${n>1?'s are':' is'} below 80%.`:'Roster saved')}
+      const n=weekDays(w).filter(d=>dayDuty(st,d,savedOff(st,d)).low).length;toast(n?`Roster saved. ${n} day${n>1?'s are':' is'} below 80%.`:w===RWEEK1&&!weekSaved(st,addD(w,7))?'Roster saved. Now update 4 to 10 January.':'Roster saved')}
     catch(e){toast(errMsg(e)+(e.code==='holiday_limit'?'':' Your changes are still here.'))}
     finally{S.rsv=false;render(true)}
   },
