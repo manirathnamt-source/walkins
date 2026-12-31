@@ -136,6 +136,17 @@ body.locked header{position:static}
 }
 @media(prefers-reduced-motion:reduce){.tile,.tile.flash{transition:none;animation:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+.rtab{table-layout:fixed;min-width:0}.rtab th,.rtab td{padding:4px 2px;text-align:center}
+.rtab th:first-child,.rtab td:first-child{text-align:left;width:27%;padding-right:6px;overflow-wrap:anywhere;font-size:14px;line-height:1.2}
+.rtab th{white-space:normal;line-height:1.25}.rtab th b{color:var(--ink);font-size:15px}
+.rtab th.lim,.rtab td.lim{background:#3a3520}.rtab .low{background:var(--red);color:#fff;font-weight:700}.rtab .none{color:var(--mut)}
+.rc{width:100%;min-height:44px;padding:0;border-radius:8px;background:#0e1840;border:1px solid var(--line)}
+.rc.W{background:var(--teal);color:#08202a}.rc.P,.key.P{background:#8fa2ff;color:#0b1433}.rc.S,.key.S{background:var(--yel);color:#2a2400}.rc.E,.key.E{background:#ff9d5c;color:#2b1200}.rc:disabled{opacity:.55;cursor:default}
+.rtab tfoot td{border-bottom:0;font-size:14px;height:40px}
+.key{display:inline-block;width:22px;text-align:center;border-radius:5px;font-weight:700}
+.key.W{background:var(--teal);color:#08202a}.key.R{background:var(--red);color:#fff}.key.H{background:#3a3520}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.pick button{border-radius:999px;min-height:42px;padding:0 14px 0 8px;font-size:14px;border:2px solid var(--line);background:var(--pan);display:inline-flex;align-items:center;gap:7px}.pick button[aria-pressed=true]{border-color:var(--ink);background:var(--pan2)}
+.wide .rtab{min-width:620px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -154,6 +165,7 @@ body.locked header{position:static}
     <a href="#dash" data-v="dash">Dashboard</a>
     <a href="#check" data-v="check">Daily check</a>
     <a href="#floor" data-v="floor">Floor</a>
+    <a href="#roster" data-v="roster">Roster</a>
     <a href="#bills" data-v="bills">Bills &amp; matching</a>
     <a href="#report" data-v="report">Staff conversion</a>
     <a href="#staff" data-v="staff">Staff</a>
@@ -218,7 +230,7 @@ async function init(){
   catch(e){S.cfgLoaded=false;setSync('bad','Can’t reach the Google Sheet · retrying');$('#main').innerHTML='<div class="empty"><h2 style="margin-top:0">Can’t reach the Google Sheet</h2><p class="mut">Check the internet connection. The page retries every 30 seconds.</p></div>';setTimeout(init,30000);return}
   if(S.login&&S.login.ok&&S.cfg.secured){try{const j=await api('login');S.cfg=norm(j.config)}catch(e){}}
   if((!location.hash||location.hash==='#floor')&&secured()&&isAdmin()&&!S.landed){S.landed=true;location.replace('#dash');route()}
-  render(true);flush();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden){flush();pull()}},20000);
+  render(true);flush();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden){flush();pull();pullRoster()}},20000);
 }
 function scope(){
   if(S.view==='dash')return{from:S.range.from,to:S.range.to,store:'all'};
@@ -235,6 +247,17 @@ async function pull(){
     Object.assign(S.days,j.days||{});applyOutbox();S.daysLoaded=true;
     if(!OB.length)setSync('ok','Synced '+hm(Date.now()));render();
   }catch(e){if(e.code!=='auth')setSync('bad','Offline · retrying')}
+}
+/** Roster, week saves and holidays. Kept apart from pull(), so a roster problem never holds up walk-ins. */
+let rosAt=0,rosKey='',rosBusy=false;
+function rosterSpan(){const a=weekOf(today()),v=rweek();return{from:v<a?v:a,to:addD(v>addD(a,7)?v:addD(a,7),6)}}
+async function pullRoster(){
+  if(S.mode!=='sheet'||!S.cfg||rosBusy||(secured()&&!loginOk()))return;
+  const sp=rosterSpan(),k=JSON.stringify(sp)+JSON.stringify(S.login&&[S.login.role,S.login.store]),fresh=['roster','dash'].includes(S.view)?60000:600000;
+  if(k===rosKey&&Date.now()-rosAt<fresh)return;
+  rosBusy=true;
+  try{const j=await api('roster',sp);S.ros=j.roster;rosKey=k;S.rosErr=false}catch(e){S.rosErr=true;if(k!==rosKey)S.ros=null;rosKey=k}
+  finally{rosAt=Date.now();rosBusy=false;if(['roster','dash','floor'].includes(S.view))render()}
 }
 async function flush(){
   if(flushing||!OB.length||S.mode!=='sheet')return;flushing=true;
@@ -254,6 +277,8 @@ function errMsg(e){
   if(c==='admin_only')return 'Only the admin can do that.';
   if(c==='locked')return 'Too many wrong PINs. Try again in 15 minutes.';
   if(c==='auth')return 'Please sign in again.';
+  if(c==='holiday_limit')return 'Too many people off on a holiday or the day before. Ask the admin if you need more.';
+  if(c==='bad_holiday')return 'Check the holiday name and dates.';
   return 'Couldn’t reach the Google Sheet. Try again.';
 }
 function patch(store,date,obj){
@@ -326,14 +351,14 @@ function render(force){
   if(!force&&S.view==='setup'&&S.draft)return;
   if(!force&&S.view==='staff'&&S.sdraft)return;
   S.dirty=false;
-  if(S.mode==='sheet'&&S.cfg){const k=JSON.stringify(scope())+(S.login&&S.login.ok?1:0);if(k!==lastScope){lastScope=k;pull()}}
+  if(S.mode==='sheet'&&S.cfg){const k=JSON.stringify(scope())+(S.login&&S.login.ok?1:0);if(k!==lastScope){lastScope=k;pull()}pullRoster()}
   if(!S.cfgLoaded){m.innerHTML='<div class="signin"><p class="hint">Loading…</p></div>';return}
   if(S.mode==='sheet'&&S.cfg&&!S.cfg.secured){m.innerHTML=vFirst();return}
   if(secured()&&!loginOk()){m.innerHTML=vLogin();return}
   if(S.view==='setup'&&!isAdmin()){location.hash='floor';return}
   if(S.view==='setup'){m.innerHTML=vSetup();return}
   if(!S.cfg||!stores().length){m.innerHTML=vEmpty();return}
-  m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
+  m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='roster'?vRoster():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
 }
 $('#main').addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!$('#main').contains(document.activeElement))render()},50));
 
@@ -373,7 +398,7 @@ function vFloor(){
   const othPanel=S.oth?`<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Others</h3><p class="mut" style="margin-top:0">Record someone who is not a customer. These are kept with their time and left out of conversion.</p>
     <div class="ctl">${OTHERS.map(k=>`<button class="pri" data-act="oth-log" data-k="${esc(k)}" ${canWrite()?'':'disabled'}>${esc(k)}</button>`).join('')}<button data-act="oth-new">New staff</button><button class="ghost" data-act="oth-close">Close</button></div>
     ${S.othNew?`<div class="form" style="margin-top:12px"><div><label for="ns-name">New staff name</label><input id="ns-name" type="text" autocomplete="off" value="${esc(S.nsName||'')}"></div><div><label for="ns-desig">Designation</label><select id="ns-desig"><option value="">Choose</option>${desigOpts(S.nsDesig||'')}</select></div><button class="pri" data-act="oth-addstaff">Add staff</button></div>`:''}</div>`:'';
-  return `${isToday?'':`<div class="banner">You are viewing <b>${esc(S.date)}</b>. Taps are recorded on that date. <button class="sm" data-act="to-today">Back to today</button></div>`}
+  return `${isToday?'':`<div class="banner">You are viewing <b>${esc(S.date)}</b>. Taps are recorded on that date. <button class="sm" data-act="to-today">Back to today</button></div>`}${rosterNudge()}
   <div class="tiles">${staff.map(s=>tile(s.id,s.name,'',s.designation)).join('')}${tile('-','Unassigned','un')}<button class="tile un" data-act="oth-open" aria-label="Others: courier, housekeeping or new staff"><span class="plus">+</span><span><b>Others</b><small class="lg">Courier · Housekeeping · New staff</small></span><span><span class="n">${vis.length}</span><small class="lg">${OTHERS.map(k=>k+' '+vis.filter(w=>w.r===k).length).join(' · ')}</small><small class="sm">${OTHERS.map(k=>k[0]+' '+vis.filter(w=>w.r===k).length).join(' · ')}</small></span></button></div>${othPanel}
   <p class="hint">Tap your tile each time you start attending a customer. Wrong person? Change the name on the walk-in below. ${tot.length} walk-ins, ${sold.length} ${sw}${pos?" (from Sales data)":""}, ${pct(sold.length,tot.length)} conversion at ${esc(stName(S.store))} ${isToday?'today':'on '+esc(S.date)}.</p>
   ${tallyTable(S.store,d)}
@@ -522,6 +547,7 @@ function vReport(dash){
   </div>
   ${left.length?`<p class="hint"><b>${left.length} store${left.length>1?'s are':' is'} left out of the conversion %</b> because ${left.length>1?'they have':'it has'} more bills than walk-ins: ${left.map(r=>esc(r.s.name)).join(', ')}. Walk-ins, bills and sales above still include ${left.length>1?'them':'it'}.</p>`:''}
   <p class="hint">Conversion is bills ÷ customer walk-ins. Bills come from the Sales data tab in the Google Sheet (one bill per bill number; return-only bills are left out); on days with no sales data, from walk-ins marked Billed on the Floor. ${tot.svc?`Service-only visits (${tot.svc}) are left out. `:''}${tot.vis?`Others (${Object.entries(tot.vis).map(([k,n])=>esc(k)+' '+n).join(', ')}) are left out. `:''}${tot.open?`${tot.open} walk-ins still have no outcome marked.`:''} ${tot.short?`“Walk-ins not tapped” (${tot.short}) is how far staff are below bills + loss of sale, added up for each staff member each day.`:''}</p>
+  ${dash?rosterDash(inScope):''}
   ${all?`<h3>Conversion by store</h3>
   <div class="scroll"><table><thead><tr><th>Store</th><th>CM</th><th class="num">Walk-ins</th><th class="num">Bills</th><th>Conversion</th><th class="num">Sales</th><th class="num">Avg bill</th><th class="num">Loss of sale</th><th>Walk-ins = bills + loss</th></tr></thead><tbody>${SR.map(r=>`<tr><td><button class="lnk" data-act="drill" data-s="${esc(r.s.id)}">${esc(r.s.name)}</button>${r.s.city?`<br><span class="mut" style="font-size:13px">${esc(r.s.city)}</span>`:''}</td><td>${esc(r.s.cm||'–')}</td><td class="num">${r.walk}</td><td class="num">${r.sold}</td><td>${convCell(r)}</td><td class="num">${inr(r.sales)}</td><td class="num">${r.sold?inr(r.sales/r.sold):'–'}</td><td class="num">${r.lost}</td><td>${tallyBadge(r)}</td></tr>`).join('')}</tbody></table></div>
   <p class="hint">“Walk-ins missing” means the store has more bills than walk-ins, so its conversion cannot be worked out; those stores sit at the bottom. “Walk-ins = bills + loss” is checked for each staff member each day: “less” means customers were not tapped, “more” means walk-ins with no bill and no loss of sale entry.</p>`:''}
@@ -604,7 +630,7 @@ function vStaff(){
   if(!S.sdraft)S.sdraft=S.cfg.staff.filter(s=>s.store===S.store&&!s.removed).map(s=>({id:s.id,name:s.name,code:s.code||'',designation:s.designation||'',active:s.active!==false}));
   const D=S.sdraft;
   return `<h2>Staff at ${esc(stName(S.store))}</h2>
-  <p class="mut">Add everyone who attends customers. Each person gets a tile on the Floor screen. The code is what your billing system prints for that person, so imported bills match them. Untick Active for someone on leave; Remove takes them off the list for good. Past walk-ins keep their name either way.</p>
+  <p class="mut">Add everyone who attends customers. Each person gets a tile on the Floor screen. The code is what your billing system prints for that person, so imported bills match them. For week offs and leaves use the Roster tab. Untick Active only when someone is away for long, because they are then left out of the team strength. Remove takes them off the list for good. Past walk-ins keep their name either way.</p>
   <div class="card">
     <div class="srow sp mut hd" style="font-size:13px"><span>Name</span><span>Designation</span><span>Billing code</span><span>Working here</span><span></span></div>
     ${D.map((s,i)=>s.removed?'':`<div class="srow sp"><input type="text" value="${esc(s.name)}" data-sd="name" data-i="${i}" aria-label="Staff name" placeholder="Name"><select data-sd="desig" data-i="${i}" aria-label="Designation"><option value="">Designation</option>${desigOpts(s.designation)}</select><input type="text" value="${esc(s.code)}" data-sd="code" data-i="${i}" aria-label="Billing code" placeholder="Code"><label class="chk"><input type="checkbox" data-sd="active" data-i="${i}"${s.active!==false?' checked':''}>Active</label><button class="ghost sm" data-act="staff-rm" data-i="${i}">Remove</button></div>`).join('')||'<p class="mut">No staff added yet.</p>'}
@@ -612,6 +638,100 @@ function vStaff(){
   </div>
   <div class="ctl" style="margin-top:16px"><button class="pri" data-act="staff-save">Save staff</button><button class="ghost" data-act="staff-discard">Discard changes</button></div>`;
 }
+/* ---------- roster ---------- */
+const OFFT={W:'Week off',P:'Paid leave',S:'Sick leave',E:'Emergency leave'};
+const weekOf=d=>addD(d,-((pd(d).getDay()+6)%7));
+const rweek=()=>S.rweek||addD(weekOf(today()),7);
+const weekDays=w=>[0,1,2,3,4,5,6].map(i=>addD(w,i));
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dShort=d=>{const x=pd(d);return x.getDate()+' '+MN[x.getMonth()]},dLong=d=>DN[pd(d).getDay()]+' '+dShort(d);
+const stateOf=st=>/^\s*(KCH|TRV)\b/i.test(stName(st))?'Kerala':'Karnataka';
+/** Most people who can be off while 80% stay on duty. In a team of 3 or 4, one person off is accepted. */
+const maxOff=n=>n===3||n===4?1:Math.floor(n*0.2+1e-9);
+const holCap=n=>Math.max(1,Math.floor(n*0.1+1e-9));
+const limitDay=(st,d)=>((S.ros&&S.ros.holidays)||[]).find(h=>(!h.area||h.area===stateOf(st))&&d>=addD(h.from,-1)&&d<=h.to)||null;
+const savedOff=(st,d)=>(S.ros&&S.ros.off[st+'_'+d])||{};
+const weekSaved=(st,w)=>S.ros&&S.ros.weeks[st+'_'+w];
+/** One store on one day. off: {staffId: letter in OFFT}. low = under 80% on duty, over = more than the holiday limit. */
+function dayDuty(st,d,off){
+  const T=staffOf(st),L=T.filter(p=>off[p.id]),n=T.length,h=limitDay(st,d);
+  return{n,off:L.length,on:n-L.length,names:L.map(p=>p.name+' ('+OFFT[off[p.id]].toLowerCase()+')'),h,cap:holCap(n),low:n>0&&L.length>maxOff(n),over:!!h&&L.length>holCap(n)};
+}
+const dutyBad=x=>x.low||x.over;
+const dutyWhy=x=>[x.over?`${x.off} off, only ${x.cap} allowed (${x.h.name})`:'',x.low?`${x.on} of ${x.n} on duty (${Math.round(x.on*100/x.n)}%)`:''].filter(Boolean).join('; ');
+function rosterNudge(){
+  if(!S.ros||![5,6,0].includes(new Date().getDay()))return '';
+  const w=addD(weekOf(today()),7);if(weekSaved(S.store,w))return '';
+  return `<div class="banner"><b>Next week’s roster is not updated.</b> Mark week offs and leaves for ${dShort(w)} to ${dShort(addD(w,6))}. <button class="sm pri" data-act="ros-next">Update roster</button></div>`;
+}
+function weekHead(w,st){return weekDays(w).map(d=>{const h=st&&limitDay(st,d);return `<th class="${h?'lim':''}"${h?` title="${esc(h.name)}"`:''}>${DN[pd(d).getDay()]}<br><b>${pd(d).getDate()}</b></th>`}).join('')}
+function dutyRow(s,w){
+  const sv=weekSaved(s.id,w);
+  return `<tr><td><button class="lnk" data-act="ros-open" data-s="${esc(s.id)}" data-w="${w}">${esc(s.name)}</button></td>${weekDays(w).map(d=>{const x=dayDuty(s.id,d,savedOff(s.id,d));
+    if(!sv&&!x.off)return `<td class="none${x.h?' lim':''}">–</td>`;
+    return `<td class="${dutyBad(x)?'low':x.h?'lim':''}" title="${esc(dutyWhy(x)||x.on+' of '+x.n+' on duty')}${x.names.length?esc('. Off: '+x.names.join(', ')):''}">${x.on}/${x.n}</td>`}).join('')}</tr>`;
+}
+/** Dashboard: only the days that need attention, this week from today and next week. */
+function rosterDash(L){
+  if(!S.ros)return S.rosErr?'<h3>Staff roster</h3><p class="hint">The roster could not be loaded. It retries in a minute.</p>':'';
+  const w0=weekOf(today()),w1=addD(w0,7),bad=[];
+  for(const w of[w0,w1])for(const d of weekDays(w))if(d>=today())for(const s of L){const x=dayDuty(s.id,d,savedOff(s.id,d));if(dutyBad(x))bad.push({s,d,x})}
+  const pend=L.filter(s=>!weekSaved(s.id,w1)),wd=new Date().getDay(),due=wd===5?'due today':wd===6||wd===0?'late':'due Friday';
+  return `<h3>Staff roster</h3>
+  ${bad.length?`<div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Store</th><th class="num">On duty</th><th>Why</th><th>Off</th></tr></thead><tbody>${bad.map(({s,d,x})=>`<tr><td><b>${dLong(d)}</b></td><td><button class="lnk" data-act="ros-open" data-s="${esc(s.id)}" data-w="${weekOf(d)}">${esc(s.name)}</button></td><td class="num"><span class="badge b-bad">${x.on} of ${x.n}</span></td><td>${esc([x.over?`Holiday limit is ${x.cap} off (${x.h.name})`:'',x.low?'Below 80%':''].filter(Boolean).join('; '))}</td><td>${esc(x.names.join(', '))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">No store goes below 80% or over the holiday limit in the rosters saved for this week and next week.</p>'}
+  <p class="hint"><b>Next week (${dShort(w1)} to ${dShort(addD(w1,6))}):</b> ${L.length-pend.length} of ${L.length} stores updated.${pend.length?` Not updated (${due}): ${pend.map(s=>esc(s.name)).join(', ')}.`:''} <button class="lnk" data-act="ros-all">Open roster</button></p>`;
+}
+const rosKeyOf=()=>S.store+'|'+rweek();
+/** The week being edited. Unsaved changes are kept per store and week, so moving between tabs loses nothing. */
+function rosDraft(){
+  const D=S.rdr=S.rdr||{},k=rosKeyOf();if(D[k])return D[k];
+  const o={};weekDays(rweek()).forEach(d=>o[d]={...savedOff(S.store,d)});return o;
+}
+function weekPick(w){
+  const w0=weekOf(today()),nm=w===w0?'This week':w===addD(w0,7)?'Next week':'Week';
+  return `<div class="ctl" style="margin-top:20px;flex-wrap:nowrap"><button class="ghost sm" data-act="ros-wk" data-n="-7" aria-label="Previous week">‹</button><b>${nm}: ${dLong(w)} to ${dLong(addD(w,6))}</b><button class="ghost sm" data-act="ros-wk" data-n="7" aria-label="Following week">›</button></div>`;
+}
+function vRoster(){
+  if(S.mode!=='sheet')return '<div class="empty"><h2 style="margin-top:0">Roster needs the Google Sheet</h2><p class="mut">Connect the sheet in Setup first.</p></div>';
+  const w=rweek();
+  if(!S.ros||w<S.ros.from||w>S.ros.to)return `${weekPick(w)}<p class="hint">${S.rosErr?'The roster could not be loaded. It retries in a minute.':'Loading the roster…'}</p>`;
+  return isAdmin()&&secured()&&!S.rone?vRosterAll(w):vRosterStore(w);
+}
+function vRosterStore(w){
+  const T=staffOf(S.store),off=rosDraft(),D=weekDays(w),adm=isAdmin(),dirty=!!(S.rdr&&S.rdr[rosKeyOf()]),sv=weekSaved(S.store,w);
+  const X=D.map(d=>({d,...dayDuty(S.store,d,off[d]||{})}));
+  const noW=T.filter(p=>!D.some(d=>(off[d]||{})[p.id]==='W')),two=T.filter(p=>D.filter(d=>(off[d]||{})[p.id]==='W').length>1);
+  const lims=X.filter(x=>x.h),bad=X.filter(dutyBad);
+  if(!T.length)return `<h2>Roster: ${esc(stName(S.store))}</h2><p class="mut">Add your staff in the Staff tab first.</p>`;
+  return `${adm&&secured()?'<div class="ctl" style="margin-top:20px"><button class="ghost sm" data-act="ros-all">‹ All stores</button></div>':''}${weekPick(w)}
+  <h2>Roster: ${esc(stName(S.store))}</h2>
+  <p class="mut">Choose the type, then tap the day for each person. Tap the day again to clear it. Save every Friday for the next week.${sv?` Last saved ${esc(sv.last)}.`:''}</p>
+  ${lims.length?`<div class="banner"><b>Holiday limit:</b> only ${lims[0].cap} ${lims[0].cap>1?'people':'person'} can be off on ${lims.map(x=>`${dLong(x.d)} (${x.d<x.h.from?'day before ':''}${esc(x.h.name)})`).join(', ')}.</div>`:''}
+  <div class="pick" role="group" aria-label="Type to mark">${Object.entries(OFFT).map(([k,l])=>`<button data-act="ros-type" data-k="${k}" aria-pressed="${(S.rtype||'W')===k}"><span class="key ${k}">${k}</span>${l}</button>`).join('')}</div>
+  <div class="card" style="margin-top:10px;padding:8px"><table class="rtab"><thead><tr><th>Staff</th>${weekHead(w,S.store)}</tr></thead><tbody>
+  ${T.map(p=>`<tr><td>${esc(p.name)}</td>${D.map(d=>{const v=(off[d]||{})[p.id]||'',lock=!canWrite()||S.rsv||(!adm&&d<today());return `<td class="${limitDay(S.store,d)?'lim':''}"><button class="rc ${v}" data-act="ros-tap" data-p="${esc(p.id)}" data-day="${d}" ${lock?'disabled':''} aria-label="${esc(p.name)}, ${dLong(d)}: ${v?OFFT[v].toLowerCase():'working'}">${v}</button></td>`}).join('')}</tr>`).join('')}
+  </tbody><tfoot><tr><td><b>On duty</b></td>${X.map(x=>`<td class="${dutyBad(x)?'low':x.h?'lim':''}">${x.on}/${x.n}</td>`).join('')}</tr></tfoot></table></div>
+  ${bad.length?`<ul class="issue" style="margin-top:12px">${bad.map(x=>`<li class="sev-r"><b>${dLong(x.d)}:</b> ${esc(dutyWhy(x))}.${x.over&&!adm?' Move someone to another day, or ask the admin.':''}</li>`).join('')}</ul>`:''}
+  ${noW.length?`<p class="hint">No week off marked: ${noW.map(p=>esc(p.name)).join(', ')}.</p>`:''}${two.length?`<p class="hint">More than one week off: ${two.map(p=>esc(p.name)).join(', ')}.</p>`:''}
+  <div class="ctl" style="margin-top:16px"><button class="pri" data-act="ros-save" ${S.rsv||!canWrite()?'disabled':''}>${S.rsv?'Saving…':'Save roster'}</button>${dirty?'<button class="ghost" data-act="ros-undo">Discard changes</button><span class="badge b-warn">Not saved yet</span>':''}</div>
+  <p class="hint">Red means less than 80% of the team is on duty${T.length===3||T.length===4?' (in a team of 3 or 4, one person off is accepted)':''}. You can still save it, and the admin sees that day in red. The holiday limit cannot be passed without the admin.${adm?'':' Days that have passed can only be changed by the admin.'}</p>`;
+}
+function vRosterAll(w){
+  const cms=[...new Set(stores().map(s=>s.cm).filter(Boolean))].sort();if(!cms.includes(S.rcm))S.rcm='';
+  const L=stores().filter(s=>!S.rcm||s.cm===S.rcm),done=L.filter(s=>weekSaved(s.id,w)).length;
+  const n=L.reduce((a,s)=>a+weekDays(w).filter(d=>dutyBad(dayDuty(s.id,d,savedOff(s.id,d)))).length,0),H=S.ros.holidays.slice().sort((a,b)=>a.from.localeCompare(b.from)).filter(h=>h.to>=addD(today(),-7)),hd=S.hdr||{};
+  return `${weekPick(w)}${cms.length?`<div class="ctl" style="margin-top:10px"><div><label for="r-cm">Cluster manager</label><select id="r-cm" data-act="rcm"><option value="">All</option>${cms.map(c=>`<option${c===S.rcm?' selected':''}>${esc(c)}</option>`).join('')}</select></div></div>`:''}
+  <h2>${done} of ${L.length} stores updated, ${n} day${n===1?'':'s'} in red</h2>
+  <p class="mut">Each box is staff on duty out of the team. <span class="key R">&nbsp;</span> below 80% or over the holiday limit, <span class="key H">&nbsp;</span> holiday or the day before, – not updated. Click a store to see or change its roster.</p>
+  <div class="card scroll wide" style="padding:8px"><table class="rtab"><thead><tr><th>Store</th>${weekHead(w)}</tr></thead><tbody>${L.map(s=>dutyRow(s,w)).join('')}</tbody></table></div>
+  <div class="card" style="margin-top:20px"><h3 style="margin-top:0">Holidays and festivals</h3>
+    <p class="mut" style="margin-top:0">On these days and the day before, only 10% of each team can be off (at least 1 person). Week offs and all three kinds of leave count.</p>
+    ${H.length?`<div class="list" style="margin-bottom:14px">${H.map(h=>`<div class="row"><b>${esc(h.name)}</b><span>${dLong(h.from)}${h.to!==h.from?' to '+dLong(h.to):''} ${h.from.slice(0,4)}</span><span class="mut">${esc(h.area||'All stores')} · limit starts ${dLong(addD(h.from,-1))}</span><span class="acts"><button class="ghost sm" data-act="hol-del" data-id="${esc(h.id)}">Remove</button></span></div>`).join('')}</div>`:'<p><b>No holidays added yet, so the holiday limit is not working for any day.</b></p>'}
+    <form id="f-hol" class="form" autocomplete="off"><div><label for="h-name">Holiday</label><input id="h-name" type="text" required maxlength="60" value="${esc(hd.name||'')}" data-h="name"></div><div><label for="h-from">First day</label><input id="h-from" type="date" required value="${esc(hd.from||'')}" data-h="from"></div><div><label for="h-to">Last day (if longer)</label><input id="h-to" type="date" value="${esc(hd.to||'')}" data-h="to"></div>
+    <div><label for="h-area">Stores</label><select id="h-area" data-h="area">${['','Karnataka','Kerala'].map(a=>`<option value="${a}"${(hd.area||'')===a?' selected':''}>${a||'All stores'}</option>`).join('')}</select></div><button class="pri" type="submit">Add holiday</button></form>
+    <p class="hint">For a long weekend, enter all of it. Example: a Monday holiday runs from Saturday to Monday, and the limit starts on Friday.</p></div>`;
+}
+
 function vSetup(){
   if(S.mode==='sheet'&&isAdmin()&&!S.sheetUrl&&!S.infoAsked){S.infoAsked=true;api('info').then(j=>{if(j.sheetUrl&&/^https:\/\/docs\.google\.com\//.test(j.sheetUrl)){S.sheetUrl=j.sheetUrl;const p=document.createElement('p');p.className='mut';p.innerHTML='Your data sheet: <a target="_blank" rel="noopener" style="color:var(--teal)">open in Google Sheets</a>';p.querySelector('a').href=j.sheetUrl;const h=$('#main h2');if(h)h.after(p)}}).catch(()=>{})}
   if(!S.draft)S.draft=JSON.parse(JSON.stringify(S.cfg||{stores:[],staff:[],reasons:DEF_REASONS}));
@@ -671,7 +791,7 @@ const A={
     if(sel!=='admin'){S.store=sel;LS.set('wit-store',sel)}
     document.activeElement.blur();location.hash='floor';render(true);
   },
-  logout:()=>{S.login=null;try{localStorage.removeItem('wit-login')}catch(e){}S.draft=null;render(true)},
+  logout:()=>{S.login=null;S.ros=null;S.rdr=null;S.rone=false;S.rweek=null;try{localStorage.removeItem('wit-login')}catch(e){}S.draft=null;render(true)},
   nopins:()=>{S.draft.adminPin='';S.draft.secured=false;S.draft.clearPins=true;S.draft.stores.forEach(s=>s.hasPin=false);S.draft.stores.forEach(s=>{delete s.pin;delete s.newpin});toast('Logins turn off when you save');render(true)},
   'go-setup':()=>{location.hash='setup'},
   'to-today':()=>{S.date=today();S.dateManual=false;render(true)},
@@ -744,6 +864,29 @@ const A={
       document.activeElement.blur();S.othNew=false;S.oth=false;S.nsName=S.nsDesig='';S.sdraft=null;render(true);toast(`${name} added. Their tile is on the Floor.`);
     }catch(e){toast(errMsg(e))}
   },
+  'ros-all':()=>{S.rone=false;if(S.view==='roster')render(true);else location.hash='roster'},
+  'ros-next':()=>{S.rweek=null;location.hash='roster'},
+  'ros-open':el=>{S.store=el.dataset.s;LS.set('wit-store',S.store);S.sdraft=null;S.rweek=el.dataset.w;S.rone=true;if(S.view==='roster')render(true);else location.hash='roster';window.scrollTo(0,0)},
+  'ros-wk':el=>{S.rweek=addD(rweek(),+el.dataset.n);render(true)},
+  'ros-tap':el=>{
+    const d=el.dataset.day,p=el.dataset.p,off=rosDraft(),day={...(off[d]||{})},v=day[p]||'',ty=S.rtype||'W',nx=v===ty?'':ty;
+    if(nx)day[p]=nx;else delete day[p];
+    const x=dayDuty(S.store,d,day);
+    if(!v&&x.over&&!isAdmin()){toast(`${dLong(d)}: only ${x.cap} can be off (${x.h.name}). Ask the admin if you need more.`);return}
+    S.rdr[rosKeyOf()]={...off,[d]:day};const at=[p,d];render(true);
+    const b=[...document.querySelectorAll('.rc')].find(b=>b.dataset.p===at[0]&&b.dataset.day===at[1]);if(b)b.focus({preventScroll:true});
+  },
+  'ros-type':el=>{S.rtype=el.dataset.k;render(true)},
+  'ros-undo':()=>{delete S.rdr[rosKeyOf()];render(true)},
+  'ros-save':async()=>{
+    if(S.rsv)return;const k=rosKeyOf(),st=S.store,w=rweek(),off=rosDraft();S.rsv=true;render(true);
+    try{const j=await api('saveRoster',{store:st,week:w,off,...rosterSpan()});S.ros=j.roster;rosAt=Date.now();delete S.rdr[k];
+      const n=weekDays(w).filter(d=>dayDuty(st,d,savedOff(st,d)).low).length;toast(n?`Roster saved. ${n} day${n>1?'s are':' is'} below 80%.`:'Roster saved')}
+    catch(e){toast(errMsg(e)+(e.code==='holiday_limit'?'':' Your changes are still here.'))}
+    finally{S.rsv=false;render(true)}
+  },
+  'hol-del':async el=>{if(S.busy)return;S.busy=true;el.disabled=true;const h=S.ros.holidays.find(x=>x.id===el.dataset.id);
+    try{const j=await api('delHoliday',{id:el.dataset.id,...rosterSpan()});S.ros=j.roster;toast('Holiday removed','Undo',()=>api('addHoliday',{holiday:h,...rosterSpan()}).then(j=>{S.ros=j.roster;render(true)},e=>toast(errMsg(e))))}catch(e){toast(errMsg(e))}finally{S.busy=false;render(true)}},
   drill:el=>{S.store=el.dataset.s;LS.set('wit-store',S.store);S.rstore='cur';location.hash='report'},
   'to-dash':()=>{location.hash='dash'},
   'refresh-sales':async el=>{if(S.busy)return;S.busy=true;el.disabled=true;try{await api('refreshSales');S.days={};lastScope='';await pull();toast('Sales data refreshed')}catch(e){toast(errMsg(e))}finally{S.busy=false;el.disabled=false}},
@@ -833,7 +976,7 @@ function sampleDay(store,date,c){
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.tagName==='SELECT'||el.tagName==='INPUT')return;const f=A[el.dataset.act];if(f){e.preventDefault();f(el)}});
 document.addEventListener('change',e=>{
   const el=e.target;
-  if(el.id==='store'){S.store=el.value;LS.set('wit-store',S.store);S.exp=null;S.sdraft=null;render(true);return}
+  if(el.id==='store'){S.store=el.value;LS.set('wit-store',S.store);S.exp=null;S.sdraft=null;S.rone=true;render(true);return}
   if(el.id==='date'){if(el.value){S.date=el.value>today()?today():el.value;S.dateManual=S.date!==today();subDays(S.date<firstOfPrevMonth()?S.date:firstOfPrevMonth())}S.exp=null;render(true);return}
   const a=el.dataset.act,d=el.dataset.d;
   if(a==='reassign'){patch(S.store,S.date,{w:{[el.dataset.w]:{s:el.value}}});el.blur();toast('Walk-in moved to '+sName(el.value));return}
@@ -847,6 +990,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const el=e.target,d=el.dataset.d;
+  if(el.dataset.h){(S.hdr=S.hdr||{})[el.dataset.h]=el.value;return}
   if(el.id==='ns-name'){S.nsName=el.value;return}if(el.id==='ns-desig'){S.nsDesig=el.value;return}
   if(el.dataset.sd&&S.sdraft){const s=S.sdraft[+el.dataset.i];if(s){if(el.dataset.sd==='name')s.name=el.value;if(el.dataset.sd==='code')s.code=el.value;if(el.dataset.sd==='desig')s.designation=el.value}return}
   if(!d||!S.draft)return;const i=+el.dataset.i;
@@ -873,6 +1017,12 @@ document.addEventListener('submit',e=>{
     return;
   }
   if(!canWrite()){toast('Not connected yet');return}
+  if(e.target.id==='f-hol'){
+    if(S.busy)return;const h={name:$('#h-name').value.trim(),from:$('#h-from').value,to:$('#h-to').value||$('#h-from').value,area:$('#h-area').value};
+    if(h.to<h.from){toast('The last day is before the first day');return}
+    S.busy=true;api('addHoliday',{holiday:h,...rosterSpan()}).then(j=>{S.ros=j.roster;S.hdr=null;document.activeElement.blur();toast(`${h.name} added`)},e=>toast(errMsg(e))).then(()=>{S.busy=false;render(true)});
+    return;
+  }
   if(e.target.id==='f-paste'){
     const lines=$('#pastebox').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean),upd={};let n=0;
     for(const l of lines){const c=l.split(/\t|,|;/).map(x=>x.trim());if(!c[0]||/bill|invoice/i.test(c[0])&&!/\d/.test(c[0]))continue;
@@ -886,7 +1036,7 @@ document.addEventListener('submit',e=>{
     document.activeElement.blur();patch(S.store,S.date,{b:{[bkey(bn)]:rec}}).then(()=>toast(`Bill ${bn} added`));
   }
 });
-function route(){const v=(location.hash||'').slice(1);S.view=['dash','check','floor','bills','report','staff','setup'].includes(v)?v:(S.cfg&&secured()&&isAdmin()?'dash':'floor');if((S.view==='dash'||S.view==='check')&&S.cfg&&!isAdmin())S.view='floor';if(S.view!=='staff')S.sdraft=null;if(S.view==='setup'&&S.cfg&&!isAdmin()){location.replace('#floor');return}if(S.view!=='setup')S.draft=null;S.exp=null;render(true)}
+function route(){const v=(location.hash||'').slice(1);S.view=['dash','check','floor','bills','report','staff','roster','setup'].includes(v)?v:(S.cfg&&secured()&&isAdmin()?'dash':'floor');if((S.view==='dash'||S.view==='check')&&S.cfg&&!isAdmin())S.view='floor';if(S.view!=='staff')S.sdraft=null;if(S.view==='setup'&&S.cfg&&!isAdmin()){location.replace('#floor');return}if(S.view!=='setup')S.draft=null;S.exp=null;render(true)}
 window.addEventListener('hashchange',route);
 /* The date follows today: a page left open overnight moves to the new day by itself.
    A date someone picked by hand (to review a past day) stays until Back to today. */

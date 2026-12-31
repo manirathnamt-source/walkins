@@ -6,7 +6,7 @@
  * Web app, "Execute as: Me". "Who has access" can be your organization only: the web app
  * URL then opens the tracker behind your Google sign-in. See README.md.
  *
- * Tabs it creates: Walkins, Bills, Config, Logins (hidden; holds the PINs).
+ * Tabs it creates: Walkins, Bills, Config, Logins (hidden; holds the PINs), Roster, Roster weeks, Holidays.
  * Tabs it reads when present: Sales data (billing report), Loss of sale (outlet, date, employee code, employee, count).
  */
 var W_COLS = ['id','store','date','time_ms','time','staff_id','staff_name','outcome','bill_no','amount','reason','added_later','deleted','sample','updated','outcome_ms','outcome_time','minutes_taken'];
@@ -212,7 +212,10 @@ function handle_(req) {
     if (!st) return { ok: false, error: 'bad_store' };
     return locked_(function () { saveStaff_(st, req.staff || []); return { ok: true, config: publicConfig_() }; });
   }
+  if (req.action === 'roster') return { ok: true, roster: roster_(req, w) };
+  if (req.action === 'saveRoster') { allowed_(w, req.store); return locked_(function () { saveRoster_(String(req.store || ''), String(req.week || ''), req.off || {}, w.role); return { ok: true, roster: roster_(req, w) }; }); }
   if (w.role !== 'admin') return { ok: false, error: 'admin_only' };
+  if (req.action === 'addHoliday' || req.action === 'delHoliday') return locked_(function () { if (req.action === 'addHoliday') addHoliday_(req.holiday || {}); else delHoliday_(String(req.id || '')); return { ok: true, roster: roster_(req, w) }; });
   if (req.action === 'bulk') return locked_(function () { (req.items || []).forEach(function (i) { patch_(i.store, i.date, i.obj || {}, !!i.sample); }); return { ok: true }; });
   if (req.action === 'saveConfig') return locked_(function () { saveConfig_(req); return { ok: true, config: publicConfig_() }; });
   if (req.action === 'info') return { ok: true, sheetUrl: book_().getUrl() };
@@ -372,6 +375,79 @@ function saveStaff_(store, list) {
   });
   c.staff = keep.concat(Object.keys(byId).map(function (k) { return byId[k]; }));
   sheet_('Config', null).getRange(1, 1).setValue(JSON.stringify(c));
+}
+
+/* ---------- roster: week offs, leaves and holidays ---------- */
+var R_COLS = ['key','store','date','staff_id','staff_name','type','by','updated'];        // type: Week off, Paid leave, Sick leave, Emergency leave; blank = cleared
+var RW_COLS = ['key','store','week_start','first_saved','last_saved','by'];                // one row per store and week that was saved
+var H_COLS = ['id','from','to','name','area'];                                            // area: blank = all stores, or a state
+var OFF_TYPES = { W: 'Week off', P: 'Paid leave', S: 'Sick leave', E: 'Emergency leave' };   // the page uses the letter, the sheet the full name
+function offCode_(v) { return Object.keys(OFF_TYPES).filter(function (k) { return OFF_TYPES[k] === String(v); })[0] || ''; }
+function rosterRows_(name) { var s = book_().getSheetByName(name); return s ? rows_(s) : []; }   // reading never creates a tab
+function addDay_(s, n) { return new Date(Date.parse(s + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+function stateOf_(name) { return /^\s*(KCH|TRV)\b/i.test(String(name || '')) ? 'Kerala' : 'Karnataka'; }
+function holidays_() {
+  return rosterRows_('Holidays').map(function (r) { return { id: String(r[0]), from: date_(r[1]), to: date_(r[2]) || date_(r[1]), name: String(r[3] || 'Holiday'), area: String(r[4] || '') }; })
+    .filter(function (h) { return h.id && h.from; });
+}
+/** The holiday that limits this day: the holiday itself or the day before it starts. */
+function limitDay_(hols, state, dt) {
+  return hols.filter(function (h) { return (!h.area || h.area === state) && dt >= addDay_(h.from, -1) && dt <= h.to; })[0] || null;
+}
+/** On limited days 10% of the team can be off, and always at least one person. */
+function holidayCap_(n) { return Math.max(1, Math.floor(n * 0.1 + 1e-9)); }
+
+function roster_(req, w) {
+  var from = String(req.from || ''), to = String(req.to || '9999'), off = {}, weeks = {};
+  function mine(st) { return w.role !== 'store' || st === w.store; }
+  rosterRows_('Roster').forEach(function (r) {
+    var st = String(r[1]), dt = d_(r[2]), type = offCode_(r[5]);
+    if (!type || !mine(st) || dt < from || dt > to) return;
+    var k = st + '_' + dt; (off[k] = off[k] || {})[String(r[3])] = type;
+  });
+  rosterRows_('Roster weeks').forEach(function (r) {
+    var st = String(r[1]), wk = d_(r[2]);
+    if (mine(st) && wk >= from && wk <= to) weeks[st + '_' + wk] = { first: String(r[3]), last: String(r[4]) };
+  });
+  return { from: from, to: to, off: off, weeks: weeks, holidays: holidays_() };
+}
+function saveRoster_(store, week, off, role) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || new Date(week + 'T12:00:00Z').getUTCDay() !== 1) throw new Error('bad_day');
+  var c = config_(), st = (c.stores || []).filter(function (s) { return s.id === store; })[0];
+  if (!st) throw new Error('bad_store');
+  var team = (c.staff || []).filter(function (s) { return s.store === store && s.active !== false && s.removed !== true; });
+  var hols = holidays_(), cap = holidayCap_(team.length), today = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+  var now = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm');
+  var had = {}, changes = [];
+  rosterRows_('Roster').forEach(function (r, i) { had[String(r[0])] = { row: i + 2, type: offCode_(r[5]) }; });
+  for (var i = 0; i < 7; i++) {
+    var dt = addDay_(week, i), want = off[dt] || {}, n = 0, added = false;
+    if (role === 'store' && dt < today) continue;                      // only the admin corrects days that have passed
+    team.forEach(function (p) {
+      var k = store + '|' + dt + '|' + p.id, t = OFF_TYPES[want[p.id]] ? want[p.id] : '', was = had[k] ? had[k].type : '';
+      if (t) { n++; if (!was) added = true; }
+      if (t !== was) changes.push([k, store, dt, p.id, p.name, t ? OFF_TYPES[t] : '', role, now]);
+    });
+    // People the admin already allowed stay; a store cannot add anyone beyond the limit.
+    if (role === 'store' && n > cap && added && limitDay_(hols, stateOf_(st.name), dt)) throw new Error('holiday_limit');
+  }
+  var sh = sheet_('Roster', R_COLS, R_COLS), add = [];
+  changes.forEach(function (r) { var h = had[r[0]]; if (h) sh.getRange(h.row, 1, 1, R_COLS.length).setValues([r]); else add.push(r); });
+  if (add.length) { roomFor_(sh, add.length); sh.getRange(sh.getLastRow() + 1, 1, add.length, R_COLS.length).setValues(add); }
+  var ws = sheet_('Roster weeks', RW_COLS, RW_COLS), wk = store + '|' + week, at = 0, first = now;
+  rows_(ws).forEach(function (r, i) { if (String(r[0]) === wk) { at = i + 2; first = String(r[3]); } });
+  if (!at) { roomFor_(ws, 1); at = ws.getLastRow() + 1; }
+  ws.getRange(at, 1, 1, RW_COLS.length).setValues([[wk, store, week, first, now, role]]);
+}
+function addHoliday_(h) {
+  var from = date_(h.from), to = date_(h.to) || from, name = String(h.name || '').trim(), area = String(h.area || '');
+  if (!from || !name || to < from || to > addDay_(from, 15)) throw new Error('bad_holiday');
+  if (area && area !== 'Karnataka' && area !== 'Kerala') throw new Error('bad_holiday');
+  var s = sheet_('Holidays', H_COLS, H_COLS);
+  s.getRange(s.getLastRow() + 1, 1, 1, H_COLS.length).setValues([['h' + Utilities.getUuid().slice(0, 8), from, to, name, area]]);
+}
+function delHoliday_(id) {
+  rosterRows_('Holidays').forEach(function (r, i) { if (id && String(r[0]) === id) book_().getSheetByName('Holidays').deleteRow(i + 2); });
 }
 
 function unsample_() {
