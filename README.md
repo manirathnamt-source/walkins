@@ -81,7 +81,7 @@ For every staff member, walk-ins must equal bills + loss of sale. The **Loss of 
 
 Every Friday each store marks next week's week offs, paid, sick and emergency leave in the **Roster** tab (weeks run Monday to Sunday; the first roster covers only 1 to 3 January 2027).
 
-- **80% rule:** a day with less than 80% of the active team on duty is shown in red on the admin dashboard. It can still be saved. In a team of 3 or 4, one person off is accepted.
+- **Daily limit:** 3 or 4 staff, 1 off; 5 to 10 staff, 2 off; 11 to 15 staff, 3 off; 16 or more, 4 off on two days of the week and 3 on the others. Week offs and leaves both count. A day over the limit is red on the admin dashboard; it can still be saved.
 - **Holiday rule:** on a holiday and the day before it, at most 10% of the team (at least 1 person) can be off. The server refuses more from a store login; the admin can go over it.
 - The admin adds holidays at the bottom of the Roster tab, for all stores, Karnataka or Kerala.
 - Stores cannot change days that have passed.
