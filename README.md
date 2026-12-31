@@ -87,3 +87,7 @@ Every Friday each store marks next week's week offs, paid, sick and emergency le
 - Stores cannot change days that have passed.
 
 Data is saved in three tabs the script creates on first use: `Roster`, `Roster weeks` and `Holidays`.
+
+## Shifts
+
+In the **Staff** tab each person has a shift (First, Middle, Closing or Part timer) and a fixed login and logout time. They are saved with the staff list and sent only to the admin and that person's own store.

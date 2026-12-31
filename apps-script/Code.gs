@@ -182,12 +182,26 @@ function pins_() {
   rows_(sheet_('Logins', ['who', 'pin'], ['who', 'pin'])).forEach(function (r) { if (r[0] !== '' && r[1] !== '') m[String(r[0])] = String(r[1]); });
   return m;
 }
-function publicConfig_() {
+/** w: the signed-in login. Shift timings go only to the admin and to that person's own store. */
+function publicConfig_(w) {
   var c = config_(), p = pins_();
   return {
     stores: (c.stores || []).map(function (s) { return { id: s.id, name: s.name, city: s.city || '', zone: s.zone || '', cm: s.cm || '', hasPin: !!p[s.id] }; }),
-    staff: c.staff || [], reasons: c.reasons || [], secured: !!p.admin
+    staff: (c.staff || []).map(function (s) {
+      var o = {}; Object.keys(s).forEach(function (k) { if (k !== 'shift' && k !== 'in' && k !== 'out') o[k] = s[k]; });
+      if (w && (w.role === 'admin' || w.store === s.store)) { o.shift = s.shift || ''; o['in'] = s['in'] || ''; o.out = s.out || ''; }
+      return o;
+    }), reasons: c.reasons || [], secured: !!p.admin
   };
+}
+/** Copies shift, login and logout time onto rec. A field the page did not send (an older page still open) keeps its saved value. */
+var SHIFTS = ['First shift', 'Middle shift', 'Closing shift', 'Part timer'];
+function addShift_(rec, sent, old) {
+  ['shift', 'in', 'out'].forEach(function (k) {
+    var v = sent[k] === undefined ? (old && old[k]) || '' : String(sent[k] || '');
+    if (k === 'shift' ? SHIFTS.indexOf(v) >= 0 : /^([01]\d|2[0-3]):[0-5]\d$/.test(v)) rec[k] = v;   // blanks are not stored: all staff share one cell
+  });
+  return rec;
 }
 function who_(req) {
   var p = pins_();
@@ -204,20 +218,20 @@ function handle_(req) {
   if (req.action === 'config') return { ok: true, config: publicConfig_() };
   var w = who_(req);
   if (!w) return { ok: false, error: 'auth' };
-  if (req.action === 'login') return { ok: true, role: w.role, store: w.store || null, config: publicConfig_() };
+  if (req.action === 'login') return { ok: true, role: w.role, store: w.store || null, config: publicConfig_(w) };
   if (req.action === 'days') return { ok: true, days: days_(req, w) };
   if (req.action === 'patch') { allowed_(w, req.store); return locked_(function () { patch_(req.store, req.date, req.obj || {}, false, w.role); return { ok: true }; }); }
   if (req.action === 'saveStaff') {
     var st = w.role === 'store' ? w.store : String(req.store || '');
     if (!st) return { ok: false, error: 'bad_store' };
-    return locked_(function () { saveStaff_(st, req.staff || []); return { ok: true, config: publicConfig_() }; });
+    return locked_(function () { saveStaff_(st, req.staff || []); return { ok: true, config: publicConfig_(w) }; });
   }
   if (req.action === 'roster') return { ok: true, roster: roster_(req, w) };
   if (req.action === 'saveRoster') { allowed_(w, req.store); return locked_(function () { saveRoster_(String(req.store || ''), String(req.week || ''), req.off || {}, w.role); return { ok: true, roster: roster_(req, w) }; }); }
   if (w.role !== 'admin') return { ok: false, error: 'admin_only' };
   if (req.action === 'addHoliday' || req.action === 'delHoliday') return locked_(function () { if (req.action === 'addHoliday') addHoliday_(req.holiday || {}); else delHoliday_(String(req.id || '')); return { ok: true, roster: roster_(req, w) }; });
   if (req.action === 'bulk') return locked_(function () { (req.items || []).forEach(function (i) { patch_(i.store, i.date, i.obj || {}, !!i.sample); }); return { ok: true }; });
-  if (req.action === 'saveConfig') return locked_(function () { saveConfig_(req); return { ok: true, config: publicConfig_() }; });
+  if (req.action === 'saveConfig') return locked_(function () { saveConfig_(req); return { ok: true, config: publicConfig_(w) }; });
   if (req.action === 'info') return { ok: true, sheetUrl: book_().getUrl() };
   if (req.action === 'refreshSales') { CacheService.getScriptCache().remove('S|built'); return { ok: true }; }
   if (req.action === 'setSheet') {
@@ -229,7 +243,7 @@ function handle_(req) {
     PropertiesService.getScriptProperties().setProperty('SHEET_ID', m[1]); BOOK_ = nb;
     var np = pins_(), rows = Object.keys(oldPins).map(function (k) { return [k, oldPins[k]]; });
     if (!Object.keys(np).length && rows.length) sheet_('Logins', ['who', 'pin'], ['who', 'pin']).getRange(2, 1, rows.length, 2).setValues(rows);   // keep the same PINs
-    return { ok: true, sheetUrl: nb.getUrl(), config: publicConfig_() };
+    return { ok: true, sheetUrl: nb.getUrl(), config: publicConfig_(w) };
   }
   if (req.action === 'unsample') return locked_(function () { unsample_(); return { ok: true }; });
   return { ok: false, error: 'unknown_action' };
@@ -342,10 +356,11 @@ function patch_(store, date, obj, sample, role) {
 }
 
 function saveConfig_(req) {
-  var c = req.config || {};
+  var c = req.config || {}, had = {};
+  (config_().staff || []).forEach(function (s) { had[s.id] = s; });
   var clean = {
     stores: (c.stores || []).map(function (s) { return { id: String(s.id), name: String(s.name), city: String(s.city || ''), zone: String(s.zone || ''), cm: String(s.cm || '') }; }),
-    staff: (c.staff || []).map(function (s) { return { id: String(s.id), name: String(s.name), code: String(s.code || ''), designation: String(s.designation || ''), store: String(s.store), active: s.active !== false, removed: s.removed === true }; }),
+    staff: (c.staff || []).map(function (s) { return addShift_({ id: String(s.id), name: String(s.name), code: String(s.code || ''), designation: String(s.designation || ''), store: String(s.store), active: s.active !== false, removed: s.removed === true }, s, had[s.id]); }),
     reasons: (c.reasons || []).map(String)
   };
   sheet_('Config', null).getRange(1, 1).setValue(JSON.stringify(clean));
@@ -371,7 +386,7 @@ function saveStaff_(store, list) {
       var same = Object.keys(byId).filter(function (k) { return !byId[k].removed && String(byId[k].name).toLowerCase() === name.toLowerCase(); })[0];
       id = same || 'p' + Utilities.getUuid().slice(0, 8);
     }
-    byId[id] = { id: id, name: name, code: String(s.code || '').trim(), designation: String(s.designation || '').trim(), store: store, active: s.active !== false, removed: s.removed === true };
+    byId[id] = addShift_({ id: id, name: name, code: String(s.code || '').trim(), designation: String(s.designation || '').trim(), store: store, active: s.active !== false, removed: s.removed === true }, s, byId[id]);
   });
   c.staff = keep.concat(Object.keys(byId).map(function (k) { return byId[k]; }));
   sheet_('Config', null).getRange(1, 1).setValue(JSON.stringify(c));

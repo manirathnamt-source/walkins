@@ -117,8 +117,10 @@ body.locked header{position:static}
 .srow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
 .chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);margin:0}
 .chk input{width:22px;min-height:22px}
-.srow.sp{grid-template-columns:minmax(0,2fr) minmax(0,1.6fr) minmax(0,1fr) auto auto}
-@media(max-width:600px){.srow,.srow.sp{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}.srow.hd{display:none}.srow input[type=text]:first-child{grid-column:1/-1}}
+.srow.sp{grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) minmax(0,.8fr) minmax(0,1.2fr) 132px 132px 70px 80px}
+.srow.sp input[type=time]{padding:8px}.srow.sp label.tl{margin:0}.srow.sp label.tl>span{display:none}
+@media(max-width:1100px){.srow.sp{grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:12px;border-bottom:1px solid var(--line);align-items:end}.srow.sp.hd{display:none}.srow.sp label.tl>span{display:block}}
+@media(max-width:600px){.srow,.srow.sp{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}.srow.hd{display:none}.srow input[type=text]:first-child,.srow.sp [data-sd=shift]{grid-column:1/-1}}
 .tile small.sm{display:none}
 @media(max-width:600px){
   .top{padding-block:8px;gap:8px}h1{font-size:22px}
@@ -194,6 +196,7 @@ const num=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.\-]/g,''));return 
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const DESIGS=['Store Manager (SM)','Assistant Store Manager (ASM)','Senior Sales Associate (SSA)','Sales Associate (SA)'];
 const desigOpts=v=>[...DESIGS,...(v&&!DESIGS.includes(v)?[v]:[])].map(d=>`<option${d===v?' selected':''}>${esc(d)}</option>`).join('');
+const SHIFTS=['First shift','Middle shift','Closing shift','Part timer'];
 const DEF_REASONS=['Just browsing','Price too high','Design not available','Size not available','Will come back','Comparing other stores','Other'];
 const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function merge(a,b){for(const k in b){if(isObj(b[k])&&isObj(a[k]))a[k]=merge({...a[k]},b[k]);else a[k]=b[k]}return a}
@@ -628,13 +631,14 @@ function vCheck(){
   <div class="ctl" style="margin-top:16px"><button class="pri" data-act="check-copy">Copy report as text</button>${S.mode==='sheet'?'<button class="ghost" data-act="refresh-sales">Refresh sales data</button>':''}</div>`;
 }
 function vStaff(){
-  if(!S.sdraft)S.sdraft=S.cfg.staff.filter(s=>s.store===S.store&&!s.removed).map(s=>({id:s.id,name:s.name,code:s.code||'',designation:s.designation||'',active:s.active!==false}));
+  if(!S.sdraft)S.sdraft=S.cfg.staff.filter(s=>s.store===S.store&&!s.removed).map(s=>({id:s.id,name:s.name,code:s.code||'',designation:s.designation||'',active:s.active!==false,shift:s.shift,in:s.in,out:s.out}));
   const D=S.sdraft;
   return `<h2>Staff at ${esc(stName(S.store))}</h2>
   <p class="mut">Add everyone who attends customers. Each person gets a tile on the Floor screen. The code is what your billing system prints for that person, so imported bills match them. For week offs and leaves use the Roster tab. Untick Active only when someone is away for long, because they are then left out of the team strength. Remove takes them off the list for good. Past walk-ins keep their name either way.</p>
+  <p class="mut">Choose each person’s shift and set their fixed login and logout time. When you choose a shift, the times are filled in from someone here on the same shift; change them if this person’s are different.</p>
   <div class="card">
-    <div class="srow sp mut hd" style="font-size:13px"><span>Name</span><span>Designation</span><span>Billing code</span><span>Working here</span><span></span></div>
-    ${D.map((s,i)=>s.removed?'':`<div class="srow sp"><input type="text" value="${esc(s.name)}" data-sd="name" data-i="${i}" aria-label="Staff name" placeholder="Name"><select data-sd="desig" data-i="${i}" aria-label="Designation"><option value="">Designation</option>${desigOpts(s.designation)}</select><input type="text" value="${esc(s.code)}" data-sd="code" data-i="${i}" aria-label="Billing code" placeholder="Code"><label class="chk"><input type="checkbox" data-sd="active" data-i="${i}"${s.active!==false?' checked':''}>Active</label><button class="ghost sm" data-act="staff-rm" data-i="${i}">Remove</button></div>`).join('')||'<p class="mut">No staff added yet.</p>'}
+    <div class="srow sp mut hd" style="font-size:13px"><span>Name</span><span>Designation</span><span>Billing code</span><span>Shift</span><span>Login time</span><span>Logout time</span><span>Working</span><span></span></div>
+    ${D.map((s,i)=>s.removed?'':`<div class="srow sp"><input type="text" value="${esc(s.name)}" data-sd="name" data-i="${i}" aria-label="Staff name" placeholder="Name"><select data-sd="desig" data-i="${i}" aria-label="Designation"><option value="">Designation</option>${desigOpts(s.designation)}</select><input type="text" value="${esc(s.code)}" data-sd="code" data-i="${i}" aria-label="Billing code" placeholder="Code"><select data-sd="shift" data-i="${i}" aria-label="Shift"><option value="">Shift</option>${SHIFTS.map(x=>`<option${x===s.shift?' selected':''}>${x}</option>`).join('')}</select><label class="tl"><span>Login time</span><input type="time" value="${esc(s.in||'')}" data-sd="in" data-i="${i}" aria-label="Login time"></label><label class="tl"><span>Logout time</span><input type="time" value="${esc(s.out||'')}" data-sd="out" data-i="${i}" aria-label="Logout time"></label><label class="chk"><input type="checkbox" data-sd="active" data-i="${i}"${s.active!==false?' checked':''}>Active</label><button class="ghost sm" data-act="staff-rm" data-i="${i}">Remove</button></div>`).join('')||'<p class="mut">No staff added yet.</p>'}
     <button data-act="staff-add">Add staff member</button>
   </div>
   <div class="ctl" style="margin-top:16px"><button class="pri" data-act="staff-save">Save staff</button><button class="ghost" data-act="staff-discard">Discard changes</button></div>`;
@@ -907,7 +911,10 @@ const A={
   'staff-discard':()=>{S.sdraft=null;render(true)},
   'staff-save':async el=>{if(S.busy)return;S.busy=true;try{await A._staffSave(el)}finally{S.busy=false}},
   _staffSave:async()=>{
-    const list=S.sdraft.map(s=>({id:s.id,name:s.name.trim(),code:(s.code||'').trim(),designation:s.designation||'',active:s.active!==false,removed:!!s.removed})).filter(s=>s.name);
+    const list=S.sdraft.map(s=>({id:s.id,name:s.name.trim(),code:(s.code||'').trim(),designation:s.designation||'',active:s.active!==false,removed:!!s.removed,shift:s.shift,in:s.in,out:s.out})).filter(s=>s.name);
+    const half=list.find(s=>!s.removed&&!s.in!==!s.out),wrong=list.find(s=>!s.removed&&s.in&&s.out&&s.out<=s.in);
+    if(half){toast(`${half.name}: enter both the login and the logout time`);return}
+    if(wrong){toast(`${wrong.name}: the logout time must be after the login time. Check AM and PM.`);return}
     const names=list.filter(s=>!s.removed).map(s=>s.name.toLowerCase());if(new Set(names).size!==names.length){toast('Two staff have the same name. Add an initial to tell them apart.');return}
     if(S.mode==='local'){const c=JSON.parse(JSON.stringify(S.cfg));c.staff=c.staff.filter(s=>s.store!==S.store||(s.removed&&!list.some(x=>x.id===s.id))).concat(list.map(s=>({...s,id:s.id||'p'+uid(),store:S.store})));await saveCfg(c);S.sdraft=null;toast('Staff saved');render(true);return}
     try{const j=await api('saveStaff',{store:S.store,staff:list});S.cfg=norm(j.config);S.sdraft=null;toast('Staff saved');render(true)}catch(e){toast(errMsg(e))}
@@ -996,6 +1003,9 @@ document.addEventListener('change',e=>{
   if(a==='rstore'){S.rstore=el.value;el.blur();render(true);return}
   if(a==='ros-set'){A['ros-set'](el);return}
   if(a==='rcm'){S.rcm=el.value;el.blur();render(true);return}
+  if(el.dataset.sd==='shift'&&S.sdraft){
+    const s=S.sdraft[+el.dataset.i],m=el.value&&S.sdraft.find(x=>x!==s&&!x.removed&&x.shift===el.value&&x.in&&x.out);
+    s.shift=el.value;if(m){s.in=m.in;s.out=m.out}el.blur();render(true);return}
   if(el.dataset.sd==='active'&&S.sdraft){S.sdraft[+el.dataset.i].active=el.checked;return}
   if(d==='sstore'){S.draft.staff[+el.dataset.i].store=el.value}
   if(d==='sact'){S.draft.staff[+el.dataset.i].active=el.checked}
@@ -1004,7 +1014,7 @@ document.addEventListener('input',e=>{
   const el=e.target,d=el.dataset.d;
   if(el.dataset.h){(S.hdr=S.hdr||{})[el.dataset.h]=el.value;return}
   if(el.id==='ns-name'){S.nsName=el.value;return}if(el.id==='ns-desig'){S.nsDesig=el.value;return}
-  if(el.dataset.sd&&S.sdraft){const s=S.sdraft[+el.dataset.i];if(s){if(el.dataset.sd==='name')s.name=el.value;if(el.dataset.sd==='code')s.code=el.value;if(el.dataset.sd==='desig')s.designation=el.value}return}
+  if(el.dataset.sd&&S.sdraft){const s=S.sdraft[+el.dataset.i];if(s){if(el.dataset.sd==='name')s.name=el.value;if(el.dataset.sd==='code')s.code=el.value;if(el.dataset.sd==='desig')s.designation=el.value;if(el.dataset.sd==='in')s.in=el.value;if(el.dataset.sd==='out')s.out=el.value}return}
   if(!d||!S.draft)return;const i=+el.dataset.i;
   if(d==='store')S.draft.stores[i].name=el.value;
   if(d==='scity')S.draft.stores[i].city=el.value;
