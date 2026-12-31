@@ -94,4 +94,4 @@ In the **Staff** tab each person has a shift (First, Middle, Closing or Part tim
 
 ## Hourly
 
-The **Hourly** tab shows walk-ins, bills, conversion and sales for each hour, for one store or all. Walk-ins count in the hour they were tapped, bills in the hour they were billed. Stores with more bills than walk-ins, or with half or more of their walk-ins tapped in quick bursts (4 or more, each within 20 seconds), are named and left out of the busiest hour and the combined conversion.
+The **Hourly** tab is one table: staff in rows (or stores, for All stores), hours in columns, customers attended in each box, and totals at the bottom. It can also show bills or conversion. Walk-ins count in the hour they were tapped, bills in the hour they were billed. Stores with more bills than walk-ins, or with half or more of their walk-ins tapped in quick bursts (4 or more, each within 20 seconds), are named and left out of the busiest hour and the combined conversion.
