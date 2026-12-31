@@ -305,6 +305,9 @@ async function delDay(id){delete S.days[id];if(S.mode==='local')LS.set('wit-days
 /* ---------- helpers ---------- */
 const stores=()=>S.cfg?S.cfg.stores:[];
 const staffOf=st=>S.cfg?S.cfg.staff.filter(s=>s.store===st&&s.active!==false&&!s.removed):[];
+/** A store with nobody marked Store Manager in its staff list: that person is then missing from the roster too. */
+const isSM=p=>/^store manager/i.test(p.designation||''),noSM=st=>!staffOf(st).some(isSM);
+const smNote=(st,btn)=>noSM(st)?`<div class="banner"><b>Store Manager is not in your staff list.</b> ${btn?'Add the Store Manager in the Staff tab':'Add the Store Manager below'}, or if the name is already there, change the designation to Store Manager (SM). The name then shows in the roster.${btn?' <button class="sm pri" data-act="go-staff">Open Staff</button>':''}</div>`:'';
 const OTHERS=['Courier','Housekeeping'];
 const sName=id=>{if(!id||id==='-')return 'Unassigned';const s=S.cfg&&S.cfg.staff.find(x=>x.id===id);return s?s.name:'Former staff'};
 const stName=id=>{const s=stores().find(x=>x.id===id);return s?s.name:id};
@@ -686,7 +689,7 @@ function vStaff(){
   if(!S.sdraft)S.sdraft=S.cfg.staff.filter(s=>s.store===S.store&&!s.removed).map(s=>({id:s.id,name:s.name,code:s.code||'',designation:s.designation||'',active:s.active!==false,shift:s.shift,in:s.in,out:s.out}));
   const D=S.sdraft;
   return `<h2>Staff at ${esc(stName(S.store))}</h2>
-  <p class="mut">Add everyone who attends customers. Each person gets a tile on the Floor screen. The code is what your billing system prints for that person, so imported bills match them. For week offs and leaves use the Roster tab. Untick Active only when someone is away for long, because they are then left out of the team strength. Remove takes them off the list for good. Past walk-ins keep their name either way.</p>
+  ${smNote(S.store)}<p class="mut">Add everyone in the store, including the Store Manager. Each person gets a tile on the Floor screen. The code is what your billing system prints for that person, so imported bills match them. For week offs and leaves use the Roster tab. Untick Active only when someone is away for long, because they are then left out of the team strength. Remove takes them off the list for good. Past walk-ins keep their name either way.</p>
   <p class="mut">Choose each person’s shift and set their fixed login and logout time. When you choose a shift, the times are filled in from someone here on the same shift; change them if this person’s are different.</p>
   <div class="card">
     <div class="srow sp mut hd" style="font-size:13px"><span>Name</span><span>Designation</span><span>Billing code</span><span>Shift</span><span>Login time</span><span>Logout time</span><span>Working</span><span></span></div>
@@ -768,18 +771,19 @@ function vRoster(){
   return isAdmin()&&secured()&&!S.rone?vRosterAll(w):vRosterStore(w);
 }
 function vRosterStore(w){
-  const T=staffOf(S.store),off=rosDraft(),D=weekDays(w),adm=isAdmin(),dirty=!!(S.rdr&&S.rdr[rosKeyOf()]),sv=weekSaved(S.store,w);
+  const T=staffOf(S.store).sort((a,b)=>isSM(b)-isSM(a)),off=rosDraft(),D=weekDays(w),adm=isAdmin(),dirty=!!(S.rdr&&S.rdr[rosKeyOf()]),sv=weekSaved(S.store,w);
   const X=D.map(d=>({d,...dayDuty(S.store,d,off[d]||{},y=>off[y])}));
   const D7=D.slice(-7),noW=T.filter(p=>!D7.some(d=>(off[d]||{})[p.id]==='W')),two=T.filter(p=>D7.filter(d=>(off[d]||{})[p.id]==='W').length>1);
   const lims=X.filter(x=>x.h),bad=X.filter(dutyBad);
   if(!T.length)return `<h2>Roster: ${esc(stName(S.store))}</h2><p class="mut">Add your staff in the Staff tab first.</p>`;
   return `${adm&&secured()?'<div class="ctl" style="margin-top:20px"><button class="ghost sm" data-act="ros-all">‹ All stores</button></div>':''}${weekPick(w)}
   <h2>Roster: ${esc(stName(S.store))}</h2>
+  ${smNote(S.store,true)}
   <p class="mut">Tap a day and choose from the list. To clear it, choose Working. ${w===RWEEK1?'This first roster is for 1 to 10 January. After that, save every Friday for the next Monday to Sunday.':'Save every Friday for the next week.'}${sv?` Last saved ${esc(sv.last)}.`:''}</p>
   ${lims.length?`<div class="banner"><b>Holiday limit:</b> only ${lims[0].cap} ${lims[0].cap>1?'people':'person'} can be off on ${lims.map(x=>`${dLong(x.d)} (${x.d<x.h.from?'day before ':''}${esc(x.h.name)})`).join(', ')}.</div>`:''}
   <p class="hint">${Object.entries(OFFT).map(([k,l])=>`<span style="white-space:nowrap;margin-right:12px"><span class="key ${k}">${k}</span> ${l}</span>`).join(' ')}</p>
   <div class="card scroll${D.length>7?' ten':''}" style="margin-top:10px;padding:8px"><table class="rtab"><thead><tr><th>Staff</th>${weekHead(w,S.store)}</tr></thead><tbody>
-  ${T.map(p=>`<tr><td>${esc(p.name)}</td>${D.map(d=>{const v=(off[d]||{})[p.id]||'',lock=!canWrite()||S.rsv||(!adm&&d<today());return `<td class="${limitDay(S.store,d)?'lim':''}"><div class="rc ${v}${lock?' off':''}">${v}<select data-act="ros-set" data-p="${esc(p.id)}" data-day="${d}" ${lock?'disabled':''} aria-label="${esc(p.name)}, ${dLong(d)}"><option value="">Working</option>${Object.entries(OFFT).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div></td>`}).join('')}</tr>`).join('')}
+  ${T.map(p=>`<tr><td>${esc(p.name)}${isSM(p)?'<br><span class="mut" style="font-size:13px">Store Manager</span>':''}</td>${D.map(d=>{const v=(off[d]||{})[p.id]||'',lock=!canWrite()||S.rsv||(!adm&&d<today());return `<td class="${limitDay(S.store,d)?'lim':''}"><div class="rc ${v}${lock?' off':''}">${v}<select data-act="ros-set" data-p="${esc(p.id)}" data-day="${d}" ${lock?'disabled':''} aria-label="${esc(p.name)}, ${dLong(d)}"><option value="">Working</option>${Object.entries(OFFT).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div></td>`}).join('')}</tr>`).join('')}
   </tbody><tfoot><tr><td><b>On duty</b></td>${X.map(x=>`<td class="${dutyBad(x)?'low':x.h?'lim':''}">${x.on}/${x.n}</td>`).join('')}</tr></tfoot></table></div>
   ${bad.length?`<ul class="issue" style="margin-top:12px">${bad.map(x=>`<li class="sev-r"><b>${dLong(x.d)}:</b> ${esc(dutyWhy(x))}.${x.over&&!adm?' Move someone to another day, or ask the admin.':''}</li>`).join('')}</ul>`:''}
   ${noW.length?`<p class="hint">No week off marked${D.length>7?` for ${dShort(D7[0])} to ${dShort(D7[6])}`:''}: ${noW.map(p=>esc(p.name)).join(', ')}.</p>`:''}${two.length?`<p class="hint">More than one week off${D.length>7?` in ${dShort(D7[0])} to ${dShort(D7[6])}`:''}: ${two.map(p=>esc(p.name)).join(', ')}.</p>`:''}
@@ -794,6 +798,7 @@ function vRosterAll(w){
   <h2>${done} of ${L.length} stores updated, ${n} day${n===1?'':'s'} in red</h2>
   <p class="mut">Each box is staff on duty out of the team. <span class="key R">&nbsp;</span> too many off or over the holiday limit, <span class="key H">&nbsp;</span> holiday or the day before, – not updated. Click a store to see or change its roster.</p>
   <p class="hint">Most people off on one day, by staff in the store: 3 or 4 staff, 1 off; 5 to 10 staff, 2 off; 11 to 15 staff, 3 off; 16 or more, 4 off on ${BIGDAYS} days of the week and 3 on the others.</p>
+  ${(M=>M.length?`<p class="hint"><b>No Store Manager in the staff list (${M.length}):</b> ${M.map(s=>esc(s.name)).join(', ')}.</p>`:'')(L.filter(s=>noSM(s.id)))}
   <div class="card scroll wide" style="padding:8px"><table class="rtab"><thead><tr><th>Store</th>${weekHead(w)}</tr></thead><tbody>${L.map(s=>dutyRow(s,w)).join('')}</tbody></table></div>
   <div class="card" style="margin-top:20px"><h3 style="margin-top:0">Holidays and festivals</h3>
     <p class="mut" style="margin-top:0">On these days and the day before, only 10% of each team can be off (at least 1 person). Week offs and all three kinds of leave count.</p>
@@ -936,6 +941,7 @@ const A={
     }catch(e){toast(errMsg(e))}
   },
   'ros-all':()=>{S.rone=false;if(S.view==='roster')render(true);else location.hash='roster'},
+  'go-staff':()=>{location.hash='staff'},
   'ros-next':()=>{S.rweek=null;location.hash='roster'},
   'ros-open':el=>{S.store=el.dataset.s;LS.set('wit-store',S.store);S.sdraft=null;S.rweek=el.dataset.w;S.rone=true;if(S.view==='roster')render(true);else location.hash='roster';window.scrollTo(0,0)},
   'ros-wk':el=>{$('#main').dataset.v='';S.rweek=+el.dataset.n<0?rosPrev(rweek()):rosNext(rweek());render(true)},
