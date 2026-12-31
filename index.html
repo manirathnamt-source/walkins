@@ -525,7 +525,7 @@ function aggregate(from,to,which){
   return{R:Object.values(R),tot,reasons,hours,days:days.size};
 }
 /* ---------- hourly ---------- */
-const h12=h=>(h%12||12)+(h<12?' AM':' PM'),hSpan=h=>(h%12||12)+(h===11?' AM':h===23?' PM':'')+'–'+((h+1)%12||12)+(h+1<12||h+1===24?' AM':' PM');
+const hCol=h=>(h%12||12)+'-'+((h+1)%12||12),hSpan=h=>(h%12||12)+(h===11?' AM':h===23?' PM':'')+'–'+((h+1)%12||12)+(h+1<12||h+1===24?' AM':' PM');
 /** Taps made one after another (4 or more, each within 20 seconds of the last): entered together later, not as customers came. */
 function burst(ts){ts=ts.slice().sort((a,b)=>a-b);let n=0;for(let i=0;i<ts.length;){let j=i;while(j+1<ts.length&&ts[j+1]-ts[j]<=20000)j++;if(j-i>=3)n+=j-i+1;i=j+1}return n}
 /** Hour by hour for one store. w, s, a: all walk-ins, bills and sales. cw, cs: only days in the sales report, which is what conversion uses. */
@@ -564,10 +564,10 @@ function vHourly(){
   <h2>${!S.daysLoaded?'Loading…':tot.w||tot.s?`${one?esc(stName(one)):S.rcm?esc(S.rcm)+'’s stores':'All stores'}: busiest at ${hSpan(top)}`:'No walk-ins in this period'}</h2>
   ${HR.length?`  ${bad.length?`<div class="banner"><b>${one?'These hours are not reliable':`${bad.length} of ${P.length} stores are left out of the busiest hour and conversion`}:</b> ${one?esc(why(bad[0])):bad.map(p=>`${esc(p.s_)} (${esc(why(p))})`).join('; ')}. Hourly figures are right only when staff tap as each customer walks in.</div>`:''}
   <div class="ctl" style="margin-top:14px">${[['w','Customers'],['s','Bills'],['c','Conversion']].map(([v,l])=>`<button class="chip${m===v?' on':''}" data-act="hm" data-k="${v}">${l}</button>`).join('')}</div>
-  <div class="card scroll" style="padding:8px;margin-top:10px"><table class="hgrid"><thead><tr><th>${one?'Staff':'Store'}</th>${HR.map(h=>`<th>${h12(h)}</th>`).join('')}<th>Total</th></tr></thead>
+  <div class="card scroll" style="padding:8px;margin-top:10px"><table class="hgrid"><thead><tr><th>${one?'Staff':'Store'}</th>${HR.map(h=>`<th>${hCol(h)}</th>`).join('')}<th>Total</th></tr></thead>
   <tbody>${RW.map(p=>`<tr><td>${one?`<b>${esc(sName(p.id))}</b>`:`<button class="lnk" data-act="hopen" data-s="${esc(p.id)}">${esc(p.s_)}</button>${p.miss||p.late?` <span class="badge b-warn" title="${esc(why(p))}">Check</span>`:''}`}</td>${HR.map(h=>cell(p,h)).join('')}<td><b>${m==='c'?(hConv(p)!=null?hConv(p)+'%':p.cs>p.cw?'*':'–'):p[m]}</b></td></tr>`).join('')}</tbody>
   <tfoot><tr><td>Customers attended</td>${HR.map(h=>`<td>${T[h].w}</td>`).join('')}<td>${tot.w}</td></tr><tr><td>Bills</td>${HR.map(h=>`<td>${T[h].s}</td>`).join('')}<td>${tot.s}</td></tr><tr><td>Conversion</td>${HR.map(h=>`<td>${pc(T[h])}</td>`).join('')}<td>${pc(tot)}</td></tr></tfoot></table></div>
-  <p class="hint">Each box is ${m==='w'?'the customers attended':m==='s'?'the bills made':'bills ÷ customers'} in the hour that starts at the time above${nd>1?`, added up for ${nd} days`:''}. * means more bills than customers. ${one?'“Unassigned” is walk-ins with no name and bills with a code that is not in the staff list.':'Click a store to see its staff.'} ${anyPos?'Conversion uses only days that are in the sales report.':'The sales report is not loaded for these days, so bills are the walk-ins marked Billed.'}</p>`:''}`;
+  <p class="hint">Each box is ${m==='w'?'the customers attended':m==='s'?'the bills made':'bills ÷ customers'} in that hour${nd>1?`, added up for ${nd} days`:''}. * means more bills than customers. ${one?'“Unassigned” is walk-ins with no name and bills with a code that is not in the staff list.':'Click a store to see its staff.'} ${anyPos?'Conversion uses only days that are in the sales report.':'The sales report is not loaded for these days, so bills are the walk-ins marked Billed.'}</p>`:''}`;
 }
 function vReport(dash){
   const{from,to,k}=S.range;subDays(from<firstOfPrevMonth()?from:firstOfPrevMonth());
