@@ -152,7 +152,8 @@ body.locked header{position:static}
 .wide .rtab{min-width:620px}
 .ten .rtab{min-width:560px}.ten .rtab th:first-child,.ten .rtab td:first-child{position:sticky;left:-8px;padding-left:8px;background:var(--pan);z-index:2;width:120px}
 .hgrid{border-collapse:separate;border-spacing:2px;min-width:860px}.hgrid th{padding:4px;text-align:center}.hgrid tfoot td{border-top:1px solid var(--line);border-radius:0;font-weight:700}.hgrid td{padding:9px 4px;text-align:center;border:0;border-radius:4px;font-size:14px}.hgrid th:first-child,.hgrid td:first-child{text-align:left;position:sticky;left:0;background:var(--pan);width:210px;z-index:1}
-@media(max-width:600px){.hgrid th:first-child,.hgrid td:first-child{width:118px;min-width:118px}.hgrid{min-width:760px}.hgrid .lnk{font-size:13px;line-height:1.2}}
+.att{min-width:1080px}.att td{border-bottom:1px solid var(--line);border-radius:0}.att th{white-space:normal;vertical-align:bottom}.att .res{text-align:left;min-width:150px}.att td:nth-child(2){white-space:nowrap}.att.day td:nth-child(2){white-space:normal}.att .lnk{min-height:28px}.att small{line-height:1.2}.att.day th:first-child,.att.day td:first-child{width:110px;min-width:96px}
+@media(max-width:600px){.hgrid th:first-child,.hgrid td:first-child{width:118px;min-width:118px}.hgrid{min-width:760px}.hgrid.att{min-width:980px}.ctl.af{display:grid;grid-template-columns:1fr 1fr}.ctl.af select,.ctl.af input{width:100%;max-width:none}.hgrid .lnk{font-size:13px;line-height:1.2}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -175,6 +176,7 @@ body.locked header{position:static}
     <a href="#bills" data-v="bills">Bills &amp; matching</a>
     <a href="#report" data-v="report">Staff conversion</a>
     <a href="#hourly" data-v="hourly">Hourly</a>
+    <a href="#attend" data-v="attend">Attendance</a>
     <a href="#staff" data-v="staff">Staff</a>
     <a href="#setup" data-v="setup">Setup</a>
   </nav></div>
@@ -238,7 +240,7 @@ async function init(){
   catch(e){S.cfgLoaded=false;setSync('bad','Can’t reach the Google Sheet · retrying');$('#main').innerHTML='<div class="empty"><h2 style="margin-top:0">Can’t reach the Google Sheet</h2><p class="mut">Check the internet connection. The page retries every 30 seconds.</p></div>';setTimeout(init,30000);return}
   if(S.login&&S.login.ok&&S.cfg.secured){try{const j=await api('login');S.cfg=norm(j.config)}catch(e){}}
   if((!location.hash||location.hash==='#floor')&&secured()&&isAdmin()&&!S.landed){S.landed=true;location.replace('#dash');route()}
-  render(true);flush();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden){flush();pull();pullRoster()}},20000);
+  render(true);flush();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden){flush();pull();pullRoster();pullAttend()}},20000);
 }
 function scope(){
   if(S.view==='dash')return{from:S.range.from,to:S.range.to,store:'all'};
@@ -267,6 +269,16 @@ async function pullRoster(){
   rosBusy=true;
   try{const j=await api('roster',sp);S.ros=j.roster;rosKey=k;S.rosErr=false}catch(e){S.rosErr=true;if(k!==rosKey)S.ros=null;rosKey=k}
   finally{rosAt=Date.now();rosBusy=false;if(['roster','dash','floor'].includes(S.view))render()}
+}
+/** Punches from the HR system: admin only, read when the Attendance tab is open. */
+let attKey='',attAt=0,attBusy=false;
+const attRange=()=>S.ar||(S.ar={from:today().slice(0,8)+'01',to:today(),k:'mtd'});
+async function pullAttend(){
+  if(S.view!=='attend'||S.mode!=='sheet'||!S.cfg||attBusy||!secured()||!loginOk()||!isAdmin())return;
+  const{from,to}=attRange(),k=from+to;if(k===attKey&&Date.now()-attAt<(S.attErr?20000:600000))return;
+  attBusy=true;
+  try{const j=await api('attendance',{from,to});if(S.login){S.att=j.attendance;S.attErr=false}}catch(e){S.attErr=true;if(k!==attKey)S.att=null}
+  finally{attKey=k;attAt=Date.now();attBusy=false;if(S.view==='attend')render()}
 }
 async function flush(){
   if(flushing||!OB.length||S.mode!=='sheet')return;flushing=true;
@@ -348,6 +360,7 @@ function header(){
   const sa=document.querySelector('#nav a[data-v=setup]');if(sa)sa.style.display=isAdmin()?'':'none';
   const sc=document.querySelector('#nav a[data-v=check]');if(sc)sc.style.display=isAdmin()&&secured()?'':'none';
   const sd=document.querySelector('#nav a[data-v=dash]');if(sd)sd.style.display=isAdmin()&&secured()?'':'none';
+  const sp=document.querySelector('#nav a[data-v=attend]');if(sp)sp.style.display=isAdmin()&&secured()?'':'none';
   const sf=document.querySelector('#nav a[data-v=staff]');if(sf)sf.style.display=stores().length?'':'none';
   if(st.length&&!st.find(s=>s.id===S.store))S.store=st[0].id;
   const sel=$('#store');
@@ -363,7 +376,7 @@ function render(force){
   if(!force&&S.view==='setup'&&S.draft)return;
   if(!force&&S.view==='staff'&&S.sdraft)return;
   S.dirty=false;
-  if(S.mode==='sheet'&&S.cfg){const k=JSON.stringify(scope())+(S.login&&S.login.ok?1:0);if(k!==lastScope){lastScope=k;pull()}pullRoster()}
+  if(S.mode==='sheet'&&S.cfg){const k=JSON.stringify(scope())+(S.login&&S.login.ok?1:0);if(k!==lastScope){lastScope=k;pull()}pullRoster();pullAttend()}
   if(!S.cfgLoaded){m.innerHTML='<div class="signin"><p class="hint">Loading…</p></div>';return}
   if(S.mode==='sheet'&&S.cfg&&!S.cfg.secured){m.innerHTML=vFirst();return}
   if(secured()&&!loginOk()){m.innerHTML=vLogin();return}
@@ -371,7 +384,7 @@ function render(force){
   if(S.view==='setup'){m.innerHTML=vSetup();return}
   if(!S.cfg||!stores().length){m.innerHTML=vEmpty();return}
   const wide=()=>[...m.querySelectorAll('.scroll')],was=m.dataset.v===S.view?wide().map(e=>e.scrollLeft):[];m.dataset.v=S.view;   // a redraw keeps wide tables where they were
-  m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='roster'?vRoster():S.view==='hourly'?vHourly():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
+  m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='roster'?vRoster():S.view==='hourly'?vHourly():S.view==='attend'?vAttend():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
   if(was.some(x=>x))wide().forEach((e,i)=>{if(was[i])e.scrollLeft=was[i]});
 }
 $('#main').addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!$('#main').contains(document.activeElement))render()},50));
@@ -512,7 +525,7 @@ function tallyTable(store,d){
   L.sort((a,b)=>(b.short-a.short)||(b.extra-a.extra)||tallyName(a).localeCompare(tallyName(b)));
   return `<h2>Walk-in match <span class="mut">(${bad?bad+' of '+L.length+' not matching':'all matching'})</span></h2>
   <p class="hint">Walk-ins must equal bills + loss of sale. Example: 10 walk-ins = 5 bills + 5 loss of sale. “2 less” means 2 customers were not tapped. “2 more” means 2 walk-ins have no bill and no loss of sale entry. ${d.l?'Loss of sale is from the loss of sale sheet.':'The loss of sale sheet is not loaded for this day yet, so walk-ins marked Not billed are counted.'}</p>
-  <div class="scroll"><table><thead><tr><th>Staff</th><th class="num">Walk-ins</th><th class="num">Bills</th><th class="num">Loss of sale</th><th class="num">Bills + loss</th><th>Result</th></tr></thead><tbody>${L.map(r=>`<tr><td><b>${esc(tallyName(r))}</b>${r.id[0]==='#'?' <span class="badge b-warn">not in staff list</span>':''}</td><td class="num">${r.walk}</td><td class="num">${r.bill}</td><td class="num">${r.lost}</td><td class="num">${r.bill+r.lost}</td><td>${tallyBadge(r)}</td></tr>`).join('')}</tbody></table></div>`;
+  <div class="scroll"><table><thead><tr><th>Staff</th><th class="num">Walk-ins</th><th class="num">Bills</th><th class="num">Loss of sale</th><th class="num">Bills + loss</th><th class="res">Result</th></tr></thead><tbody>${L.map(r=>`<tr><td><b>${esc(tallyName(r))}</b>${r.id[0]==='#'?' <span class="badge b-warn">not in staff list</span>':''}</td><td class="num">${r.walk}</td><td class="num">${r.bill}</td><td class="num">${r.lost}</td><td class="num">${r.bill+r.lost}</td><td>${tallyBadge(r)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function aggregate(from,to,which){
   const R={},tot={walk:0,sold:0,ver:0,sales:0,lost:0,svc:0,open:0,nf:0,short:0,extra:0},reasons={},hours={};
@@ -808,6 +821,123 @@ function vRosterAll(w){
     <p class="hint">For a long weekend, enter all of it. Example: a Monday holiday runs from Saturday to Monday, and the limit starts on Friday.</p></div>`;
 }
 
+/* ---------- attendance: HR punches against shift timing and roster ---------- */
+const mOf=t=>+t.slice(0,2)*60+ +t.slice(3,5),tOf=m=>pad(Math.floor(m/60))+':'+pad(Math.round(m)%60),dur=m=>m==null?'–':m<60?Math.round(m)+'m':Math.floor(Math.round(m)/60)+'h '+pad(Math.round(m)%60)+'m';
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,avT=a=>a.length?tOf(Math.round(avg(a))):'–';
+const attF=()=>S.af||(S.af={cm:'',store:'',shift:'',st:'',grace:'10'});
+const SWAP=45;   // in and out both moved this many minutes the same way: the person worked another shift
+const nkey=s=>String(s||'').toUpperCase().replace(/[^A-Z]/g,'');
+const ATS={late:['Late','b-bad'],abs:['Absent','b-bad'],shift:['Not in their shift','b-warn'],early:['Left early','b-warn'],offcame:['Came on day off','b-warn'],nop:['No punch','b-warn'],other:['At another store','b-x'],ok:['On time','b-ok'],notime:['Shift time not set','b-x'],off:['Off','b-x'],nocode:['No employee code','b-x']};
+/** A usable shift: both times set, and a start that is not in the middle of the night (00:46 is a typing mistake). */
+const shiftOf=p=>p.in&&p.out&&mOf(p.in)>=360&&mOf(p.out)>mOf(p.in)?{in:mOf(p.in),out:mOf(p.out)}:null;
+/** Everyone's days in the period. Each punch row is matched by employee code; a code that did not punch is matched by name at the same store. */
+function attBuild(){
+  const A=S.att,g=+attF().grace,T=S.cfg.staff.filter(p=>p.active!==false&&!p.removed),byDay={},used=new Set();
+  A.rows.forEach(([d,c,n,s,t])=>{(byDay[d]=byDay[d]||{})[c]={d,c,n,s:s.split(' ').filter(Boolean),t:t.split(' ').filter(Boolean)}});
+  const days=Object.keys(byDay).sort(),offs={};
+  // The roster keeps the name as it was saved. If that entry now belongs to someone else, follow the name.
+  A.off.forEach(([st,d,id,name,type])=>{const own=T.find(p=>p.id===id),k=nkey(name);
+    const p=own&&nkey(own.name)===k?own:T.find(x=>x.store===st&&nkey(x.name)===k)||(own&&nkey(own.name).slice(0,2)===k.slice(0,2)?own:null);if(p)offs[p.id+d]=type});
+  const L=T.map(p=>({p,sh:shiftOf(p),D:[]})),teamCodes={};T.forEach(p=>{if(p.code)(teamCodes[p.store]=teamCodes[p.store]||new Set()).add(p.code)});
+  days.forEach(d=>{const R=byDay[d],got=new Map();
+    L.forEach(o=>{const r=o.p.code&&R[o.p.code];if(r&&nameOk(o.p,r,T)){got.set(o,r);used.add(d+r.c)}});
+    L.forEach(o=>{if(got.has(o))return;const k=nkey(o.p.name);if(k.length<4)return;
+      const c=Object.values(R).filter(r=>r.s.includes(o.p.store)&&!teamCodes[o.p.store]?.has(r.c)&&(nkey(r.n).startsWith(k)||k.startsWith(nkey(r.n))&&nkey(r.n).length>3));
+      const rival=L.filter(x=>x!==o&&!got.has(x)&&x.p.store===o.p.store&&nkey(x.p.name)===k);
+      if(c.length===1&&!rival.length){got.set(o,c[0]);used.add(d+c[0].c);o.hr=c[0].c}});
+    const home=new Set();got.forEach((r,o)=>{if(r.s.includes(o.p.store))home.add(r)});
+    L.forEach(o=>{const r=got.get(o),x=attDay(o,d,r,offs[o.p.id+d]||'',g);x.dup=x.st==='other'&&home.has(r);o.D.push(x)})});   // dup: also in the list of the store where they punched, and counted there
+  const miss={};A.rows.forEach(r=>{if(!used.has(r[0]+r[1]))r[3].split(' ').filter(s=>s[0]!=='?').forEach(s=>{(miss[s]=miss[s]||{})[r[1]]=r[2]})});
+  return{L,days,miss};
+}
+/** When two people in the staff list share a code, the punches go to whoever has the name greytHR shows; if neither does, to the one at that store. */
+function nameOk(p,r,T){const same=T.filter(x=>x.code===p.code);if(same.length<2)return true;const a=nkey(r.n).slice(0,4),f=x=>nkey(x.name).slice(0,4)===a;return same.some(f)?f(p):r.s.includes(p.store)}
+/** Times out between the first and last punch. With an odd number, one punch was missed or doubled: leave out the one that gives
+ *  the shortest time out. If more than half the day would still be outside, the punches cannot be paired, so nothing is claimed. */
+function attOuts(t){
+  const pair=a=>{let g=0;for(let i=0;i<a.length;i+=2)g+=a[i+1]-a[i];return g},mid=t.slice(1,-1);
+  if(t.length<2)return{odd:true,outs:null,gone:null};
+  let odd=false,m=mid;if(mid.length%2){odd=true;m=mid.map((_,i)=>mid.filter((_,j)=>j!==i)).sort((a,b)=>pair(a)-pair(b))[0]}
+  const g=pair(m);return g*2>t[t.length-1]-t[0]?{odd:true,outs:null,gone:null}:{odd,outs:m.length/2,gone:g};
+}
+function attDay(o,d,r,off,g){
+  const x={d,off,st:'',T:[]};
+  if(!r){x.st=off?'off':!o.p.code&&!o.hr?'nocode':S.att.weeks[o.p.store+'_'+weekOf(d)]?'abs':'nop';return x}
+  const t=[];r.t.map(mOf).sort((a,b)=>a-b).forEach((m,i,a)=>{if(!i||m-a[i-1]>2)t.push(m)});   // two taps within 2 minutes are one punch
+  x.T=t;x.in=t[0];x.out=t.length>1?t[t.length-1]:null;x.away=r.s.includes(o.p.store)?'':r.s[0]||'?';
+  const c=attOuts(t);x.odd=c.odd;x.outs=c.outs;x.gone=c.gone;
+  x.hrs=x.out!=null&&x.gone!=null?x.out-x.in-x.gone:null;
+  const s=o.sh;
+  if(x.away){x.st='other';return x}
+  if(off){x.st='offcame';return x}
+  if(!s){x.st='notime';return x}
+  const a=x.in-s.in,b=x.out==null?0:x.out-s.out;
+  if(x.out!=null&&(a>=SWAP&&b>=SWAP||a<=-SWAP&&b<=-SWAP)){x.st='shift';return x}
+  if(-b>g)x.early=-b;
+  x.st=a>g?'late':'ok';if(a>g)x.late=a;
+  return x;
+}
+/** Adds up a set of people. On time % is out of the days that could be checked against a shift. */
+function attSum(L){
+  const z={n:L.length,due:0,came:0,ok:0,late:0,shift:0,early:0,abs:0,nop:0,off:0,offcame:0,other:0,notime:0,nocode:0,lm:[],in:[],out:[],hrs:[],outs:[],gone:[],odd:0};
+  L.forEach(o=>o.D.forEach(x=>{z[x.st]++;if(x.dup&&L.length>1)return;if(x.early)z.early++;if(x.late)z.lm.push(x.late);if(x.odd)z.odd++;if(!x.off&&x.st!=='nocode')z.due++;
+    if(x.T.length){if(!x.off)z.came++;z.in.push(x.in);if(x.out!=null){z.out.push(x.out);if(x.hrs!=null)z.hrs.push(x.hrs)}if(x.gone!=null){z.outs.push(x.outs);z.gone.push(x.gone)}}}));
+  z.chk=z.ok+z.late+z.shift;return z;
+}
+const attHas=(x,k)=>k==='early'?!!x.early:k==='off'?!!x.off&&!x.T.length:x.st===k;
+const attBad=x=>['late','abs','shift','offcame','nop'].includes(x.st)||!!x.early;
+function attBadges(x){const nm=x.st==='off'?OFFT[x.off]:x.st==='offcame'?'Came on '+OFFT[x.off].toLowerCase():x.st==='other'?'At '+(x.away[0]==='?'?'another store':stName(x.away)):ATS[x.st][0];
+  return `<span class="badge ${ATS[x.st][1]}">${esc(nm)}</span>${x.early?` <span class="badge b-warn">Left early</span>`:''}${x.odd?` <span class="badge b-x" title="The punches do not pair up, so an in or out was missed">Punch missing</span>`:''}`}
+const shText=o=>o.sh?tOf(o.sh.in)+'–'+tOf(o.sh.out):'<span class="sev-a">not set</span>';
+function vAttend(){
+  const{from,to,k}=attRange(),F=attF(),cms=[...new Set(stores().map(s=>s.cm).filter(Boolean))].sort();
+  const chips=[['yday','Yesterday'],['7d','Last 7 days'],['mtd','This month'],['lm','Last month']].map(([v,l])=>`<button class="chip${k===v?' on':''}" data-act="arange" data-k="${v}">${l}</button>`).join('');
+  const sel=(key,label,opts)=>`<div><label for="a-${key}">${label}</label><select id="a-${key}" data-act="af" data-k="${key}">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===F[key]?' selected':''}>${esc(l)}</option>`).join('')}</select></div>`;
+  const ctl=`<div class="ctl" style="margin-top:20px">${chips}</div><div class="ctl af" style="margin-top:10px"><div><label for="a-from">From</label><input id="a-from" type="date" value="${from}" data-act="afrom"></div><div><label for="a-to">To</label><input id="a-to" type="date" value="${to}" data-act="ato"></div>
+  ${sel('cm','Cluster manager',[['','All'],...cms.map(c=>[c,c])])}${sel('store','Store',[['','All stores'],...stores().filter(s=>!F.cm||s.cm===F.cm).map(s=>[s.id,s.name])])}${sel('shift','Shift',[['','All shifts'],...SHIFTS.map(s=>[s,s]),['-','Shift not chosen']])}
+  ${sel('st','Show',[['','Everyone'],['bad','Anyone with a problem'],...['late','early','shift','abs','nop','offcame','other','ok','off','notime','nocode'].map(x=>[x,x==='off'?'Week off or leave':x==='nop'?'No punch, roster not updated':ATS[x][0]])])}${sel('grace','Late after',['0','5','10','15','30'].map(x=>[x,x+' minutes']))}</div>`;
+  if(S.mode!=='sheet')return ctl+'<p class="mut">Attendance needs the Google Sheet.</p>';
+  if(attKey!==from+to||!S.att)return ctl+`<h2>${S.attErr?'Could not load attendance. Trying again…':'Loading…'}</h2>`;
+  const B=attBuild(),nd=B.days.length;
+  if(!nd)return ctl+'<h2>No punches loaded for these days</h2><p class="mut">Punches come from greytHR and are added once a day.</p>';
+  if(S.ap){const o=B.L.find(x=>x.p.id===S.ap);if(o)return vAttOne(o,B)}
+  const base=B.L.filter(o=>(!F.cm||(stores().find(s=>s.id===o.p.store)||{}).cm===F.cm)&&(!F.store||o.p.store===F.store)&&(!F.shift||(F.shift==='-'?!o.p.shift:o.p.shift===F.shift)));
+  const L=base.filter(o=>!F.st||o.D.some(x=>F.st==='bad'?attBad(x):attHas(x,F.st))),z=attSum(base),one=nd===1,per=b=>pct(b.ok,b.chk);
+  const span=one?dLong(B.days[0]):`${dShort(B.days[0])} to ${dShort(B.days[nd-1])}, ${nd} days`;
+  const sev=o=>o.D.reduce((a,x)=>a+(x.st==='abs'?1000:x.st==='late'?500+Math.min(400,x.late):x.st==='shift'?450:x.st==='nop'?300:x.st==='offcame'?200:0)+(x.early?100+Math.min(90,x.early/5):0),0);
+  const S1=L.map(o=>({o,v:sev(o)})).sort((a,b)=>b.v-a.v||a.o.p.store.localeCompare(b.o.p.store)||a.o.p.name.localeCompare(b.o.p.name)).map(x=>x.o);
+  const c=v=>`<td>${v||'<span class="mut">–</span>'}</td>`;
+  const sumRow=(name,b)=>`<tr><td>${name}</td><td>${b.n}</td><td>${b.came}</td><td>${b.ok}</td><td><b>${per(b)}</b></td>${c(b.late)}<td>${dur(avg(b.lm))}</td>${c(b.early)}${c(b.shift)}${c(b.abs+b.nop)}${c(b.off+b.offcame)}<td>${avT(b.in)}</td><td>${avT(b.out)}</td></tr>`;
+  const sumTab=(first,rows,tot)=>`<div class="card scroll" style="padding:8px"><table class="hgrid att"><thead><tr><th>${first}</th><th>Staff</th><th>Came${one?'':' (days)'}</th><th>On time</th><th>On time %</th><th>Late</th><th>Average late</th><th>Left early</th><th>Not in shift</th><th>No punch</th><th>Off or leave</th><th>Average in</th><th>Average out</th></tr></thead><tbody>${rows.join('')}</tbody><tfoot>${tot}</tfoot></table></div>`;
+  const shR=[...SHIFTS,''].map(s=>[s,base.filter(o=>(o.p.shift||'')===s)]).filter(x=>x[1].length);
+  const stR=stores().map(s=>[s,base.filter(o=>o.p.store===s.id)]).filter(x=>x[1].length).map(x=>[x[0],attSum(x[1])]).sort((a,b)=>(a[1].chk?a[1].ok/a[1].chk:2)-(b[1].chk?b[1].ok/b[1].chk:2));
+  const nos=base.filter(o=>!o.sh),wrong=base.filter(o=>o.p.in&&o.p.out&&!o.sh),hr=base.filter(o=>o.hr&&o.hr!==o.p.code&&!B.L.some(x=>x!==o&&x.p.code===o.hr));
+  const M=Object.entries(B.miss).filter(([s])=>base.some(o=>o.p.store===s)).flatMap(([s,m])=>Object.entries(m).map(([code,n])=>({s,code,n})));
+  const nm=o=>`<td><button class="lnk" data-act="aopen" data-p="${esc(o.p.id)}">${esc(o.p.name)}</button>${F.store?'':`<br><small class="mut">${esc(stName(o.p.store))}</small>`}</td><td><small>${esc(o.p.shift||'–')}</small><br>${shText(o)}</td>`;
+  return `${ctl}
+  <h2>${z.chk?`${per(z)} came on time`:`${z.came} came in`}${F.store?' at '+esc(stName(F.store)):F.cm?' in '+esc(F.cm)+'’s stores':''}</h2><p class="mut" style="margin-top:0">${span}</p>
+  <div class="kpis"><div class="kpi"><span>Came in</span><b>${z.came} of ${z.due}</b></div><div class="kpi hi"><span>On time</span><b>${z.ok} of ${z.chk}</b></div><div class="kpi${z.late?' lo':''}"><span>Late</span><b>${z.late}</b></div><div class="kpi"><span>Average late by</span><b>${dur(avg(z.lm))}</b></div><div class="kpi"><span>Left early</span><b>${z.early}</b></div><div class="kpi"><span>No punch</span><b>${z.abs+z.nop}</b></div><div class="kpi"><span>Average time out</span><b>${dur(avg(z.gone))}</b></div></div>
+  ${nos.length?`<div class="banner"><b>${nos.length} staff cannot be checked for being on time</b> because their login and logout time is not set${wrong.length?' or is wrong':''} in the Staff tab: ${stR.map(([s])=>[s.name,nos.filter(o=>o.p.store===s.id).length]).filter(x=>x[1]).map(x=>esc(x[0])+' '+x[1]).join(', ')}.${wrong.length?` Wrong time: ${wrong.map(o=>`${esc(o.p.name)} (${esc(o.p.in)})`).join(', ')}.`:''}</div>`:''}
+  <h3>By shift</h3>${sumTab('Shift',shR.map(([s,l])=>sumRow(`<b>${s||'Shift not chosen'}</b>`,attSum(l))),sumRow('Total',z))}
+  ${stR.length>1?`<h3>By store</h3>${sumTab('Store',stR.map(([s,b])=>sumRow(`<button class="lnk" data-act="ast" data-s="${esc(s.id)}">${esc(s.name)}</button>`,b)),sumRow('Total',z))}`:''}
+  <h3>Staff: ${L.length}${L.length!==base.length?' of '+base.length:''}</h3>
+  ${L.length?`<div class="card scroll" style="padding:8px"><table class="hgrid att">${one?`<thead><tr><th>Staff</th><th>Shift</th><th>Came in</th><th>Left</th><th>Late by</th><th>Left early by</th><th>Times out</th><th>Time out</th><th>Hours in store</th><th class="res">Result</th></tr></thead><tbody>${S1.map(o=>{const x=o.D[0];return `<tr>${nm(o)}<td>${x.T.length?tOf(x.in):'–'}</td><td>${x.out!=null?tOf(x.out):'–'}</td><td>${dur(x.late)}</td><td>${dur(x.early)}</td><td>${x.outs==null?'–':x.outs}</td><td>${x.gone?dur(x.gone):'–'}</td><td>${dur(x.hrs)}</td><td class="res">${attBadges(x)}</td></tr>`}).join('')}</tbody>`
+  :`<thead><tr><th>Staff</th><th>Shift</th><th>Days came</th><th>On time</th><th>On time %</th><th>Late</th><th>Average late</th><th>Left early</th><th>Not in shift</th><th>No punch</th><th>Off or leave</th><th>Came on off</th><th>Average in</th><th>Average out</th><th>Times out a day</th><th>Hours a day</th></tr></thead><tbody>${S1.map(o=>{const b=attSum([o]);return `<tr>${nm(o)}<td>${b.in.length}</td><td>${b.ok||'–'}</td><td><b>${per(b)}</b></td>${c(b.late)}<td>${dur(avg(b.lm))}</td>${c(b.early)}${c(b.shift)}${c(b.abs+b.nop)}${c(b.off+b.offcame)}${c(b.offcame)}<td>${avT(b.in)}</td><td>${avT(b.out)}</td><td>${b.outs.length?avg(b.outs).toFixed(1):'–'}</td><td>${dur(avg(b.hrs))}</td></tr>`}).join('')}</tbody>`}</table></div>`:'<p class="mut">Nobody matches these filters.</p>'}
+  <p class="hint">Click a name for each day’s punches. Late and left early count after ${F.grace} minutes. “Not in their shift” means the person came and left at least 45 minutes earlier, or at least 45 minutes later, than their shift. “Absent” means no punch and no week off or leave in the roster; where the roster was not saved it says “No punch”. Taps within 2 minutes count as one. All days are checked against the shift timing saved now in the Staff tab.</p>
+  ${hr.length?`<div class="banner"><b>Employee code is different in greytHR (${hr.length}).</b> They were matched by name. Correct the code in the Staff tab: ${hr.map(o=>`${esc(o.p.name)}, ${esc(stName(o.p.store))}: ${esc(o.p.code||'no code')} → ${esc(o.hr)}`).join('; ')}.</div>`:''}
+  ${M.length?`<div class="banner"><b>Punched but not in the staff list (${M.length}):</b> ${M.map(x=>`${esc(x.n)} ${esc(x.code)}, ${esc(stName(x.s))}`).join('; ')}.</div>`:''}`;
+}
+/** One person, day by day. */
+function vAttOne(o,B){
+  const b=attSum([o]),D=o.D.slice().reverse();
+  const pl=x=>x.odd?x.T.map(tOf).join(', '):x.T.map((m,i)=>`${tOf(m)}&nbsp;${i===x.T.length-1&&i?'out':i%2?'out':'in'}`).join(', ');
+  return `<div class="ctl" style="margin-top:20px"><button data-act="aback">Back to all staff</button></div>
+  <h2>${esc(o.p.name)}</h2><p class="mut" style="margin-top:0">${esc([o.p.code,o.p.designation,stName(o.p.store),o.p.shift].filter(Boolean).join(' · '))} · shift ${shText(o)}</p>
+  <div class="kpis"><div class="kpi"><span>Days came</span><b>${b.in.length} of ${B.days.length}</b></div><div class="kpi hi"><span>On time</span><b>${pct(b.ok,b.chk)}</b></div><div class="kpi${b.late?' lo':''}"><span>Late</span><b>${b.late}</b></div><div class="kpi"><span>Average late by</span><b>${dur(avg(b.lm))}</b></div><div class="kpi"><span>Left early</span><b>${b.early}</b></div><div class="kpi${b.shift?' lo':''}"><span>Not in shift</span><b>${b.shift}</b></div><div class="kpi"><span>No punch</span><b>${b.abs+b.nop}</b></div><div class="kpi"><span>Average hours</span><b>${dur(avg(b.hrs))}</b></div></div>
+  <h3>Day by day</h3><div class="card scroll" style="padding:8px"><table class="hgrid att day"><thead><tr><th>Date</th><th class="res">Result</th><th>Came in</th><th>Left</th><th>Late by</th><th>Left early by</th><th>Times out</th><th>Time out</th><th>Hours in store</th><th class="res">All punches</th></tr></thead>
+  <tbody>${D.map(x=>`<tr><td><b>${dLong(x.d)}</b></td><td class="res">${attBadges(x)}</td><td>${x.T.length?tOf(x.in):'–'}</td><td>${x.out!=null?tOf(x.out):'–'}</td><td>${dur(x.late)}</td><td>${dur(x.early)}</td><td>${x.outs==null?'–':x.outs}</td><td>${x.gone?dur(x.gone):'–'}</td><td>${dur(x.hrs)}</td><td class="res">${pl(x)||'–'}</td></tr>`).join('')}</tbody></table></div>
+  <p class="hint">The punch machine records only the time, so in and out are taken in turn: first punch in, next out, and so on. When a punch is missing only the times are shown. “Punch missing” means the punches do not pair up, so an in or out was missed: times out and hours that day are approximate, or left blank.</p>`;
+}
 function vSetup(){
   if(S.mode==='sheet'&&isAdmin()&&!S.sheetUrl&&!S.infoAsked){S.infoAsked=true;api('info').then(j=>{if(j.sheetUrl&&/^https:\/\/docs\.google\.com\//.test(j.sheetUrl)){S.sheetUrl=j.sheetUrl;const p=document.createElement('p');p.className='mut';p.innerHTML='Your data sheet: <a target="_blank" rel="noopener" style="color:var(--teal)">open in Google Sheets</a>';p.querySelector('a').href=j.sheetUrl;const h=$('#main h2');if(h)h.after(p)}}).catch(()=>{})}
   if(!S.draft)S.draft=JSON.parse(JSON.stringify(S.cfg||{stores:[],staff:[],reasons:DEF_REASONS}));
@@ -867,7 +997,7 @@ const A={
     if(sel!=='admin'){S.store=sel;LS.set('wit-store',sel)}
     document.activeElement.blur();location.hash='floor';render(true);
   },
-  logout:()=>{S.login=null;S.hst=undefined;S.ros=null;S.rdr=null;S.rone=false;S.rweek=null;try{localStorage.removeItem('wit-login')}catch(e){}S.draft=null;render(true)},
+  logout:()=>{S.login=null;S.hst=undefined;S.ros=null;S.rdr=null;S.rone=false;S.rweek=null;S.att=null;attKey='';S.ap=null;try{localStorage.removeItem('wit-login')}catch(e){}S.draft=null;render(true)},
   nopins:()=>{S.draft.adminPin='';S.draft.secured=false;S.draft.clearPins=true;S.draft.stores.forEach(s=>s.hasPin=false);S.draft.stores.forEach(s=>{delete s.pin;delete s.newpin});toast('Logins turn off when you save');render(true)},
   'go-setup':()=>{location.hash='setup'},
   'to-today':()=>{S.date=today();S.dateManual=false;render(true)},
@@ -962,6 +1092,10 @@ const A={
   },
   'hol-del':async el=>{if(S.busy)return;S.busy=true;el.disabled=true;const h=S.ros.holidays.find(x=>x.id===el.dataset.id);
     try{const j=await api('delHoliday',{id:el.dataset.id,...rosterSpan()});S.ros=j.roster;toast('Holiday removed','Undo',()=>api('addHoliday',{holiday:h,...rosterSpan()}).then(j=>{S.ros=j.roster;render(true)},e=>toast(errMsg(e))))}catch(e){toast(errMsg(e))}finally{S.busy=false;render(true)}},
+  arange:el=>{const k=el.dataset.k,t=today(),d=pd(t);S.ar=k==='yday'?{from:addD(t,-1),to:addD(t,-1),k}:k==='7d'?{from:addD(t,-6),to:t,k}:k==='lm'?{from:firstOfPrevMonth(),to:ymd(new Date(d.getFullYear(),d.getMonth(),0)),k}:{from:t.slice(0,8)+'01',to:t,k:'mtd'};render(true)},
+  aopen:el=>{S.ap=el.dataset.p;S.ay=window.scrollY;render(true);window.scrollTo(0,0)},
+  aback:()=>{S.ap=null;render(true);window.scrollTo(0,S.ay||0)},
+  ast:el=>{S.af={...attF(),store:el.dataset.s,cm:''};render(true);window.scrollTo(0,0)},
   hm:el=>{S.hm=el.dataset.k;render(true)},
   hopen:el=>{S.hst=el.dataset.s;render(true);window.scrollTo(0,0)},
   drill:el=>{S.store=el.dataset.s;LS.set('wit-store',S.store);S.rstore='cur';location.hash='report'},
@@ -1064,6 +1198,8 @@ document.addEventListener('change',e=>{
   if(a==='rfrom'||a==='rto'){const f=$('#r-from').value,t=$('#r-to').value;if(f&&t){S.range={from:f<=t?f:t,to:f<=t?t:f,k:''};el.blur();render(true)}return}
   if(a==='rstore'){S.rstore=el.value;el.blur();render(true);return}
   if(a==='ros-set'){A['ros-set'](el);return}
+  if(a==='afrom'||a==='ato'){const f=$('#a-from').value,t=$('#a-to').value;if(f&&t){S.ar={from:f<=t?f:t,to:f<=t?t:f,k:''};el.blur();render(true)}return}
+  if(a==='af'){S.af={...attF(),[el.dataset.k]:el.value};if(el.dataset.k==='cm')S.af.store='';el.blur();render(true);return}
   if(a==='hst'){S.hst=el.value;el.blur();render(true);return}
   if(a==='rcm'){S.rcm=el.value;el.blur();render(true);return}
   if(el.dataset.sd==='shift'&&S.sdraft){
@@ -1121,7 +1257,7 @@ document.addEventListener('submit',e=>{
     document.activeElement.blur();patch(S.store,S.date,{b:{[bkey(bn)]:rec}}).then(()=>toast(`Bill ${bn} added`));
   }
 });
-function route(){const v=(location.hash||'').slice(1);S.view=['dash','check','floor','bills','report','staff','roster','hourly','setup'].includes(v)?v:(S.cfg&&secured()&&isAdmin()?'dash':'floor');if((S.view==='dash'||S.view==='check')&&S.cfg&&!isAdmin())S.view='floor';if(S.view!=='staff')S.sdraft=null;if(S.view==='setup'&&S.cfg&&!isAdmin()){location.replace('#floor');return}if(S.view!=='setup')S.draft=null;S.exp=null;render(true)}
+function route(){const v=(location.hash||'').slice(1);S.view=['dash','check','floor','bills','report','staff','roster','hourly','attend','setup'].includes(v)?v:(S.cfg&&secured()&&isAdmin()?'dash':'floor');if(['dash','check','attend'].includes(S.view)&&S.cfg&&!isAdmin())S.view='floor';if(S.view!=='staff')S.sdraft=null;if(S.view==='setup'&&S.cfg&&!isAdmin()){location.replace('#floor');return}if(S.view!=='setup')S.draft=null;S.exp=null;render(true)}
 window.addEventListener('hashchange',route);
 /* The date follows today: a page left open overnight moves to the new day by itself.
    A date someone picked by hand (to review a past day) stays until Back to today. */

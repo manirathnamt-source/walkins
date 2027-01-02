@@ -92,6 +92,14 @@ Data is saved in three tabs the script creates on first use: `Roster`, `Roster w
 
 In the **Staff** tab each person has a shift (First, Middle, Closing or Part timer) and a fixed login and logout time. They are saved with the staff list and sent only to the admin and that person's own store.
 
+## Attendance
+The **Attendance** tab (Admin only) compares each person's punches from greytHR with their shift timing (Staff tab) and the Roster: on time, late, left early, not in their shift, absent, came on a day off, and how long they were out. Filter by dates, cluster manager, store, shift or result; click a name for each day's punches.
+
+The punches are in the private sheet's **Attendance** tab, one row per person per day: key (date|code), date (yyyy-mm-dd), code, name, store ids, punches (HH:MM, separated by spaces). To add a day: greytHR > Attendance > Employee Swipes, pick the day, download, unzip the .xlsx, then `node scripts/punches.js <sheet1.xml> <config.json> <yyyy-mm-dd> <out.tsv>` and paste the rows as values below the last one. Load a day only after it has ended, because everyone without a punch is shown as absent. A day pasted twice counts once.
+
+- Late and left early count after 10 minutes (can be changed on the page). Coming and leaving 45 minutes or more earlier, or later, than the shift is "Not in their shift".
+- Past days are checked against the shift timing saved now, so a changed shift also changes earlier days.
+
 ## Hourly
 
 The **Hourly** tab is one table: staff in rows (or stores, for All stores), hours in columns, customers attended in each box, and totals at the bottom. It can also show bills or conversion. Walk-ins count in the hour they were tapped, bills in the hour they were billed. Stores with more bills than walk-ins, or with half or more of their walk-ins tapped in quick bursts (4 or more, each within 20 seconds), are named and left out of the busiest hour and the combined conversion.

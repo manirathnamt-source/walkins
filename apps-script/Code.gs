@@ -7,7 +7,8 @@
  * URL then opens the tracker behind your Google sign-in. See README.md.
  *
  * Tabs it creates: Walkins, Bills, Config, Logins (hidden; holds the PINs), Roster, Roster weeks, Holidays.
- * Tabs it reads when present: Sales data (billing report), Loss of sale (outlet, date, employee code, employee, count).
+ * Tabs it reads when present: Sales data (billing report), Loss of sale (outlet, date, employee code, employee, count),
+ * Attendance (one row per person and day from the HR system: key, date, code, name, stores, punches).
  */
 var W_COLS = ['id','store','date','time_ms','time','staff_id','staff_name','outcome','bill_no','amount','reason','added_later','deleted','sample','updated','outcome_ms','outcome_time','minutes_taken'];
 var B_COLS = ['key','store','date','bill_no','amount','pos_staff','bill_time','deleted','sample','updated'];
@@ -229,6 +230,7 @@ function handle_(req) {
   if (req.action === 'roster') return { ok: true, roster: roster_(req, w) };
   if (req.action === 'saveRoster') { allowed_(w, req.store); return locked_(function () { saveRoster_(String(req.store || ''), String(req.week || ''), req.off || {}, w.role); return { ok: true, roster: roster_(req, w) }; }); }
   if (w.role !== 'admin') return { ok: false, error: 'admin_only' };
+  if (req.action === 'attendance') return { ok: true, attendance: attendance_(req) };
   if (req.action === 'addHoliday' || req.action === 'delHoliday') return locked_(function () { if (req.action === 'addHoliday') addHoliday_(req.holiday || {}); else delHoliday_(String(req.id || '')); return { ok: true, roster: roster_(req, w) }; });
   if (req.action === 'bulk') return locked_(function () { (req.items || []).forEach(function (i) { patch_(i.store, i.date, i.obj || {}, !!i.sample); }); return { ok: true }; });
   if (req.action === 'saveConfig') return locked_(function () { saveConfig_(req); return { ok: true, config: publicConfig_(w) }; });
@@ -460,6 +462,20 @@ function saveRoster_(store, week, off, role) {
     if (!at) { roomFor_(ws, 1); at = ws.getLastRow() + 1; }
     ws.getRange(at, 1, 1, RW_COLS.length).setValues([[wk, store, w, first, now, role]]);
   });
+}
+/** Punches from the HR system with the roster for the same days. Admin only. Rows: [date, code, name, stores, punches]. */
+function attendance_(req) {
+  var from = String(req.from || ''), to = String(req.to || '9999'), m = {}, off = [], weeks = {};
+  rosterRows_('Attendance').forEach(function (r) {
+    var dt = date_(r[1]), code = String(r[2]).trim();
+    if (dt && code && dt >= from && dt <= to) m[dt + '|' + code] = [dt, code, String(r[3] || ''), String(r[4] || ''), String(r[5] || '')];   // the same day pasted twice counts once
+  });
+  rosterRows_('Roster').forEach(function (r) {
+    var dt = d_(r[2]), type = offCode_(r[5]);
+    if (type && dt >= from && dt <= to) off.push([String(r[1]), dt, String(r[3]), String(r[4]), type]);
+  });
+  rosterRows_('Roster weeks').forEach(function (r) { weeks[String(r[1]) + '_' + d_(r[2])] = 1; });
+  return { rows: Object.keys(m).map(function (k) { return m[k]; }), off: off, weeks: weeks };
 }
 function addHoliday_(h) {
   var from = date_(h.from), to = date_(h.to) || from, name = String(h.name || '').trim(), area = String(h.area || '');
