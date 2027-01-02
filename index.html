@@ -38,7 +38,8 @@ header{background:var(--pan);border-bottom:1px solid var(--line);position:sticky
 .ctl select{width:auto;max-width:220px}.ctl input{width:auto}
 nav{display:flex;gap:4px;overflow-x:auto}
 nav a{flex:none;color:var(--mut);text-decoration:none;padding:10px 14px;border-bottom:3px solid transparent;font-weight:700}
-nav a.on{color:var(--ink);border-color:var(--teal)}
+nav a.on{color:var(--ink);border-color:var(--teal)}nav a:hover{color:var(--ink)}nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+#nav a{padding:10px 18px}#subbar{background:#0f1a40;border-top:1px solid var(--line)}#sub{gap:6px;padding-block:8px}#sub a{border:0;border-radius:8px;padding:7px 14px;font-size:15px;font-weight:500}#sub a:hover{background:var(--pan2)}#sub a.on{background:var(--teal);color:#08202a;font-weight:700}
 .pill{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
 .pill i{width:9px;height:9px;border-radius:50%;background:var(--yel);display:inline-block}
 .pill.ok i{background:var(--teal)}.pill.bad i{background:var(--red)}
@@ -97,7 +98,7 @@ td.num,th.num{text-align:right}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:#0b1433;border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 8px 30px #0008;z-index:9;max-width:calc(100% - 32px);font-weight:500}
 #toast button{background:#0b1433;color:#fff}
 .srow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.6fr) auto auto;gap:8px;align-items:center;margin-bottom:8px}
-body.locked #nav,body.locked #store,body.locked #date,body.locked #who{display:none}
+body.locked #nav,body.locked #subbar,body.locked #store,body.locked #date,body.locked #who{display:none}
 body.locked header{position:static}
 .signin{min-height:calc(100vh - 90px);display:grid;place-items:center;padding:24px 0}
 .signin .login{margin:0;width:100%}
@@ -126,7 +127,7 @@ body.locked header{position:static}
   .top{padding-block:8px;gap:8px}h1{font-size:22px}
   .ctl select,.ctl input[type=date]{min-height:40px;padding:6px 10px;font-size:15px}
   .top .ctl{width:100%;gap:6px}#store{flex:1 1 52%;max-width:none}#date{flex:1 1 38%}
-  nav a{padding:8px 10px}
+  #nav{gap:0}#nav a{flex:1 0 auto;text-align:center;padding:9px 7px;font-size:15px}#sub{padding-block:5px}#sub a{padding:6px 12px}
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
   .tile{min-height:84px;padding:9px 10px;border-radius:12px;gap:2px}
   .tile b{font-size:15px;line-height:1.15;overflow-wrap:anywhere}
@@ -168,18 +169,8 @@ body.locked header{position:static}
       <span id="who" class="pill"></span>
     </div>
   </div>
-  <div class="wrap"><nav id="nav">
-    <a href="#dash" data-v="dash">Dashboard</a>
-    <a href="#check" data-v="check">Daily check</a>
-    <a href="#floor" data-v="floor">Floor</a>
-    <a href="#roster" data-v="roster">Roster</a>
-    <a href="#bills" data-v="bills">Bills &amp; matching</a>
-    <a href="#report" data-v="report">Staff conversion</a>
-    <a href="#hourly" data-v="hourly">Hourly</a>
-    <a href="#attend" data-v="attend">Attendance</a>
-    <a href="#staff" data-v="staff">Staff</a>
-    <a href="#setup" data-v="setup">Setup</a>
-  </nav></div>
+  <div class="wrap"><nav id="nav" aria-label="Sections"></nav></div>
+  <div id="subbar"><div class="wrap"><nav id="sub" aria-label="Pages"></nav></div></div>
 </header>
 <main class="wrap" id="main"><p class="hint" style="margin-top:24px">Loading…</p></main>
 <div id="toast" role="status"><span id="tmsg"></span><button id="tbtn" class="sm"></button></div>
@@ -351,23 +342,29 @@ function toast(msg,label,fn){$('#tmsg').textContent=msg;const b=$('#tbtn');b.sty
 $('#tbtn').addEventListener('click',()=>{if(tfn)tfn();$('#toast').style.display='none'});
 
 /* ---------- render ---------- */
+/* ---------- menu: sections on top, the pages of the open section below ---------- */
+const MENU=[['Overview',[['dash','Dashboard'],['check','Daily check']]],['Store',[['floor','Floor'],['bills','Bills & matching']]],['Team',[['roster','Roster'],['attend','Attendance'],['staff','Staff']]],['Reports',[['report','Staff conversion'],['hourly','Hourly']]],['Setup',[['setup','Setup']]]];
+const canSee=v=>['dash','check','attend'].includes(v)?isAdmin()&&secured():v==='setup'?isAdmin():v==='staff'?stores().length>0:true;
+const lastIn={};   // a section opens on the page last used in it
+function menu(){
+  const G=MENU.map(([n,p])=>[n,p.filter(x=>canSee(x[0]))]).filter(g=>g[1].length),cur=G.find(g=>g[1].some(p=>p[0]===S.view))||G[0];if(cur)lastIn[cur[0]]=S.view;
+  const put=(el,h)=>{if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;const on=el.querySelector('.on');if(on)el.scrollLeft=on.offsetLeft-el.offsetLeft-(el.clientWidth-on.offsetWidth)/2}};   // redrawn only when something changed
+  put($('#nav'),G.map(g=>{const v=(g[1].find(p=>p[0]===lastIn[g[0]])||g[1][0])[0];return `<a href="#${v}" class="${g===cur?'on':''}"${g===cur?' aria-current="true"':''}>${g[0]}</a>`}).join(''));
+  put($('#sub'),cur&&cur[1].length>1?cur[1].map(([v,l])=>`<a href="#${v}" data-v="${v}" class="${v===S.view?'on':''}"${v===S.view?' aria-current="page"':''}>${esc(l)}</a>`).join(''):'');
+  $('#subbar').hidden=!(cur&&cur[1].length>1);
+}
 function header(){
   document.body.classList.toggle('locked',!S.cfgLoaded||(S.mode==='sheet'&&S.cfg&&!S.cfg.secured)||(secured()&&!loginOk()));
   const ls=lockStore(),st=ls?stores().filter(s=>s.id===ls):stores();
   if(ls)S.store=ls;
   $('#store').disabled=!!ls;
   $('#who').innerHTML=secured()&&loginOk()?`<span>${S.login.role==='admin'?'Admin':'Store login'}</span><button class="ghost sm" data-act="logout">Log out</button>`:'';
-  const sa=document.querySelector('#nav a[data-v=setup]');if(sa)sa.style.display=isAdmin()?'':'none';
-  const sc=document.querySelector('#nav a[data-v=check]');if(sc)sc.style.display=isAdmin()&&secured()?'':'none';
-  const sd=document.querySelector('#nav a[data-v=dash]');if(sd)sd.style.display=isAdmin()&&secured()?'':'none';
-  const sp=document.querySelector('#nav a[data-v=attend]');if(sp)sp.style.display=isAdmin()&&secured()?'':'none';
-  const sf=document.querySelector('#nav a[data-v=staff]');if(sf)sf.style.display=stores().length?'':'none';
   if(st.length&&!st.find(s=>s.id===S.store))S.store=st[0].id;
   const sel=$('#store');
   const opt=s=>`<option value="${esc(s.id)}"${s.id===S.store?' selected':''}>${esc(s.name)}</option>`,zs=[...new Set(st.map(s=>s.zone||''))];
   sel.innerHTML=!st.length?'<option>No stores yet</option>':zs.length>1?zs.map(z=>`<optgroup label="${esc(z||'Other')}">${st.filter(s=>(s.zone||'')===z).map(opt).join('')}</optgroup>`).join(''):st.map(opt).join('');
   $('#date').value=S.date;$('#date').max=today();
-  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===S.view));
+  menu();
 }
 function render(force){
   if(document.activeElement!==$('#store'))header();

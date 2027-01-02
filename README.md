@@ -92,6 +92,9 @@ Data is saved in three tabs the script creates on first use: `Roster`, `Roster w
 
 In the **Staff** tab each person has a shift (First, Middle, Closing or Part timer) and a fixed login and logout time. They are saved with the staff list and sent only to the admin and that person's own store.
 
+## Menu
+Pages are grouped in five sections: Overview (Dashboard, Daily check), Store (Floor, Bills & matching), Team (Roster, Attendance, Staff), Reports (Staff conversion, Hourly) and Setup. Each login sees only its own pages. The list is `MENU` in index.html.
+
 ## Attendance
 The **Attendance** tab (Admin only) compares each person's punches from greytHR with their shift timing (Staff tab) and the Roster: on time, late, left early, not in their shift, absent, came on a day off, and how long they were out. Filter by dates, cluster manager, store, shift or result; click a name for each day's punches.
 
