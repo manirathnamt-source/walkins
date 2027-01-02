@@ -11,7 +11,7 @@ if(/\.github\.io$/.test(location.hostname))location.replace("https://script.goog
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b1433;--pan:#131f4b;--pan2:#1a295e;--line:#2b3b7a;--ink:#eef1ff;--mut:#a7b1dc;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+:root{color-scheme:dark;--bg:#0b1120;--pan:#151d2e;--pan2:#212b3f;--line:#2f3a50;--ink:#f3f5fa;--mut:#a5afc2;--blue:#8b7cf0;--teal:#2fd0b5;--yel:#fbc748;--red:#d9413d;--fld:#0f1626;--vio:#a892ff;--org:#ff9d5c;--ros:#ff7d9c}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
@@ -28,30 +28,30 @@ button.pri{background:var(--teal);color:#08202a}
 button.warn{background:var(--red);color:#fff}
 button.ghost{background:transparent;border:1px solid var(--line)}
 button.sm{min-height:36px;padding:0 12px;font-size:14px}
-input,select,textarea{background:#0e1840;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;width:100%}
+input,select,textarea{background:var(--fld);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;width:100%}
 textarea{min-height:130px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
 label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-header{background:var(--pan);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header{background:linear-gradient(90deg,var(--teal),var(--vio) 50%,var(--org)) top/100% 3px no-repeat,var(--pan);padding-top:3px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:12px}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ctl select{width:auto;max-width:220px}.ctl input{width:auto}
 nav{display:flex;gap:4px;overflow-x:auto}
 nav a{flex:none;color:var(--mut);text-decoration:none;padding:10px 14px;border-bottom:3px solid transparent;font-weight:700}
 nav a.on{color:var(--ink);border-color:var(--teal)}nav a:hover{color:var(--ink)}nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
-#nav a{padding:10px 18px}#subbar{background:#0f1a40;border-top:1px solid var(--line)}#sub{gap:6px;padding-block:8px}#sub a{border:0;border-radius:8px;padding:7px 14px;font-size:15px;font-weight:500}#sub a:hover{background:var(--pan2)}#sub a.on{background:var(--teal);color:#08202a;font-weight:700}
+#nav a{padding:10px 18px}#subbar{background:#101828;border-top:1px solid var(--line)}#sub{gap:6px;padding-block:8px}#sub a{border:0;border-radius:8px;padding:7px 14px;font-size:15px;font-weight:500}#sub a:hover{background:var(--pan2)}#sub a.on{background:var(--teal);color:#08202a;font-weight:700}
 .pill{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
 .pill i{width:9px;height:9px;border-radius:50%;background:var(--yel);display:inline-block}
 .pill.ok i{background:var(--teal)}.pill.bad i{background:var(--red)}
 main{padding-bottom:80px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:20px}
-.tile{background:var(--blue);color:#fff;border-radius:16px;min-height:150px;padding:16px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;position:relative;transition:transform .12s}
+.tile{--c:#0f7470;background:linear-gradient(155deg,var(--c),color-mix(in srgb,var(--c) 72%,#0b1120));border:1px solid color-mix(in srgb,var(--c) 75%,#fff);color:#fff;border-radius:16px;min-height:150px;padding:16px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;position:relative;transition:transform .12s}
 .tile:active{transform:scale(.96)}
 .tile b{font:800 22px/1.1 "Red Hat Display",sans-serif}
 .tile .plus{position:absolute;right:14px;top:10px;font:800 34px/1 "Red Hat Display",sans-serif;opacity:.55}
 .tile .n{font:800 40px/1 "Red Hat Display",sans-serif}
 .tile small{display:block;font-size:14px;opacity:.9;font-weight:500}
-.tile.un{background:var(--pan2)}
+.tile.t-sm{--c:#8f5a0e}.tile.t-sa{--c:#7a3b80}.tile.t-ot{--c:#a2442f}.tile.un{--c:#2b3750}
 .tile.flash{animation:fl .5s}
 @keyframes fl{0%{background:var(--teal)}100%{}}
 .hint{color:var(--mut);font-size:14px;margin:8px 0 0}
@@ -70,10 +70,10 @@ main{padding-bottom:80px}
 .mut{color:var(--mut)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
 @media(min-width:700px){.kpis{display:flex;flex-wrap:wrap}.kpi{flex:1 1 auto;min-width:140px}.kpis .kpi b{font-size:clamp(19px,2.6vw,34px)}}
-.kpi{background:var(--pan);border-radius:14px;padding:14px 16px}
+.kpi{--k:var(--teal);background:linear-gradient(180deg,color-mix(in srgb,var(--k) 11%,var(--pan)),var(--pan) 70%);border:1px solid var(--line);border-top:3px solid var(--k);border-radius:14px;padding:14px 16px}
 .kpi span{display:block;color:var(--mut);font-size:14px}
 .kpi b{font:800 clamp(19px,5vw,34px)/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
-.kpi.hi b{color:var(--teal)}.kpi.lo b{color:var(--yel)}
+.kpi:nth-child(5n+2){--k:var(--vio)}.kpi:nth-child(5n+3){--k:var(--org)}.kpi:nth-child(5n+4){--k:var(--ros)}.kpi:nth-child(5n){--k:#6cc4ff}.kpi.hi{--k:var(--teal)}.kpi.lo{--k:var(--yel)}.kpi.hi b{color:var(--teal)}.kpi.lo b{color:var(--yel)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
 .card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;align-items:end}
@@ -142,19 +142,20 @@ body.locked header{position:static}
 .rtab{table-layout:fixed;min-width:0}.rtab th,.rtab td{padding:4px 2px;text-align:center}
 .rtab th:first-child,.rtab td:first-child{text-align:left;width:27%;padding-right:6px;overflow-wrap:anywhere;font-size:14px;line-height:1.2}
 .rtab th{white-space:normal;line-height:1.25}.rtab th b{color:var(--ink);font-size:15px}
-.rtab th.lim,.rtab td.lim{background:#3a3520}.rtab .low{background:var(--red);color:#fff;font-weight:700}.rtab .none{color:var(--mut)}
-.rc{position:relative;display:grid;place-items:center;width:100%;min-height:44px;border-radius:8px;background:#0e1840;border:1px solid var(--line);font-weight:700}
+.rtab th.lim,.rtab td.lim{background:#3b3218}.rtab .low{background:var(--red);color:#fff;font-weight:700}.rtab .none{color:var(--mut)}
+.rc{position:relative;display:grid;place-items:center;width:100%;min-height:44px;border-radius:8px;background:var(--fld);border:1px solid var(--line);font-weight:700}
 .rc select{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;opacity:0;cursor:pointer}.rc select:disabled{cursor:default}.rc select option{color:#0b1433;background:#fff}
 .rc:focus-within{outline:3px solid var(--yel);outline-offset:1px}
-.rc.W{background:var(--teal);color:#08202a}.rc.P,.key.P{background:#8fa2ff;color:#0b1433}.rc.S,.key.S{background:var(--yel);color:#2a2400}.rc.E,.key.E{background:#ff9d5c;color:#2b1200}.rc.off{opacity:.55}
+.rc.W{background:var(--teal);color:#08202a}.rc.P,.key.P{background:var(--vio);color:#0b1433}.rc.S,.key.S{background:var(--yel);color:#2a2400}.rc.E,.key.E{background:#ff9d5c;color:#2b1200}.rc.off{opacity:.55}
 .rtab tfoot td{border-bottom:0;font-size:14px;height:40px}
 .key{display:inline-block;width:22px;text-align:center;border-radius:5px;font-weight:700}
-.key.W{background:var(--teal);color:#08202a}.key.R{background:var(--red);color:#fff}.key.H{background:#3a3520}
+.key.W{background:var(--teal);color:#08202a}.key.R{background:var(--red);color:#fff}.key.H{background:#3b3218}
 .wide .rtab{min-width:620px}
 .ten .rtab{min-width:560px}.ten .rtab th:first-child,.ten .rtab td:first-child{position:sticky;left:-8px;padding-left:8px;background:var(--pan);z-index:2;width:120px}
 .hgrid{border-collapse:separate;border-spacing:2px;min-width:860px}.hgrid th{padding:4px;text-align:center}.hgrid tfoot td{border-top:1px solid var(--line);border-radius:0;font-weight:700}.hgrid td{padding:9px 4px;text-align:center;border:0;border-radius:4px;font-size:14px}.hgrid th:first-child,.hgrid td:first-child{text-align:left;position:sticky;left:0;background:var(--pan);width:210px;z-index:1}
 .att{min-width:1080px}.att td{border-bottom:1px solid var(--line);border-radius:0}.att th{white-space:normal;vertical-align:bottom}.att .res{text-align:left;min-width:150px}.att td:nth-child(2){white-space:nowrap}.att.day td:nth-child(2){white-space:normal}.att .lnk{min-height:28px}.att small{line-height:1.2}.att.day th:first-child,.att.day td:first-child{width:110px;min-width:96px}
-@media(max-width:600px){.hgrid th:first-child,.hgrid td:first-child{width:118px;min-width:118px}.hgrid{min-width:760px}.hgrid.att{min-width:980px}.ctl.af{display:grid;grid-template-columns:1fr 1fr}.ctl.af select,.ctl.af input{width:100%;max-width:none}.hgrid .lnk{font-size:13px;line-height:1.2}}
+.views{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}.views .chip b{margin-left:4px}.views .chip:not(.on) b{color:var(--v,var(--mut))}[data-k=late]{--v:var(--ros)}[data-k=early]{--v:var(--org)}[data-k=nop]{--v:var(--yel)}[data-k=dev]{--v:var(--ros)}[data-k=plan]{--v:var(--vio)}[data-k=miss]{--v:var(--teal)}.subs{margin-bottom:12px}.chip.sm{min-height:34px;font-size:14px;padding:0 12px}.hgrid.att.slim{min-width:0}.hgrid.slim td.res,.hgrid.slim th.res{padding-left:12px;min-width:110px;white-space:normal}
+@media(max-width:600px){.hgrid th:first-child,.hgrid td:first-child{width:118px;min-width:118px}.hgrid{min-width:760px}.hgrid.att:not(.slim){min-width:980px}.hgrid.slim td.res{min-width:150px}.views{gap:6px}.views .chip{min-height:38px;padding:0 11px;font-size:14px}.ctl.af{display:grid;grid-template-columns:1fr 1fr}.ctl.af select,.ctl.af input{width:100%;max-width:none}.hgrid .lnk{font-size:13px;line-height:1.2}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -423,7 +424,7 @@ function vFloor(){
     <div class="ctl">${OTHERS.map(k=>`<button class="pri" data-act="oth-log" data-k="${esc(k)}" ${canWrite()?'':'disabled'}>${esc(k)}</button>`).join('')}<button data-act="oth-new">New staff</button><button class="ghost" data-act="oth-close">Close</button></div>
     ${S.othNew?`<div class="form" style="margin-top:12px"><div><label for="ns-name">New staff name</label><input id="ns-name" type="text" autocomplete="off" value="${esc(S.nsName||'')}"></div><div><label for="ns-desig">Designation</label><select id="ns-desig"><option value="">Choose</option>${desigOpts(S.nsDesig||'')}</select></div><button class="pri" data-act="oth-addstaff">Add staff</button></div>`:''}</div>`:'';
   return `${isToday?'':`<div class="banner">You are viewing <b>${esc(S.date)}</b>. Taps are recorded on that date. <button class="sm" data-act="to-today">Back to today</button></div>`}${rosterNudge()}
-  <div class="tiles">${staff.map(s=>tile(s.id,s.name,'',s.designation)).join('')}${tile('-','Unassigned','un')}<button class="tile un" data-act="oth-open" aria-label="Others: courier, housekeeping or new staff"><span class="plus">+</span><span><b>Others</b><small class="lg">Courier · Housekeeping · New staff</small></span><span><span class="n">${vis.length}</span><small class="lg">${OTHERS.map(k=>k+' '+vis.filter(w=>w.r===k).length).join(' · ')}</small><small class="sm">${OTHERS.map(k=>k[0]+' '+vis.filter(w=>w.r===k).length).join(' · ')}</small></span></button></div>${othPanel}
+  <div class="tiles">${staff.map(s=>tile(s.id,s.name,isSM(s)?'t-sm':/^senior/i.test(s.designation||'')?'':/^sales associate/i.test(s.designation||'')?'t-sa':'t-ot',s.designation)).join('')}${tile('-','Unassigned','un')}<button class="tile un" data-act="oth-open" aria-label="Others: courier, housekeeping or new staff"><span class="plus">+</span><span><b>Others</b><small class="lg">Courier · Housekeeping · New staff</small></span><span><span class="n">${vis.length}</span><small class="lg">${OTHERS.map(k=>k+' '+vis.filter(w=>w.r===k).length).join(' · ')}</small><small class="sm">${OTHERS.map(k=>k[0]+' '+vis.filter(w=>w.r===k).length).join(' · ')}</small></span></button></div>${othPanel}
   <p class="hint">Tap your tile each time you start attending a customer. Wrong person? Change the name on the walk-in below. ${tot.length} walk-ins, ${sold.length} ${sw}${pos?" (from Sales data)":""}, ${pct(sold.length,tot.length)} conversion at ${esc(stName(S.store))} ${isToday?'today':'on '+esc(S.date)}.</p>
   ${tallyTable(S.store,d)}
   <h2>Waiting for an outcome <span class="mut">(${open.length})</span></h2>
@@ -821,7 +822,7 @@ function vRosterAll(w){
 /* ---------- attendance: HR punches against shift timing and roster ---------- */
 const mOf=t=>+t.slice(0,2)*60+ +t.slice(3,5),tOf=m=>pad(Math.floor(m/60))+':'+pad(Math.round(m)%60),dur=m=>m==null?'–':m<60?Math.round(m)+'m':Math.floor(Math.round(m)/60)+'h '+pad(Math.round(m)%60)+'m';
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,avT=a=>a.length?tOf(Math.round(avg(a))):'–';
-const attF=()=>S.af||(S.af={cm:'',store:'',shift:'',st:'',grace:'10'});
+const attF=()=>S.af||(S.af={cm:'',store:'',shift:'',v:'sum',sub:'',grace:'10'});
 const SWAP=45;   // in and out both moved this many minutes the same way: the person worked another shift
 const nkey=s=>String(s||'').toUpperCase().replace(/[^A-Z]/g,'');
 const ATS={late:['Late','b-bad'],abs:['Absent','b-bad'],shift:['Not in their shift','b-warn'],early:['Left early','b-warn'],offcame:['Came on day off','b-warn'],nop:['No punch','b-warn'],other:['At another store','b-x'],ok:['On time','b-ok'],notime:['Shift time not set','b-x'],off:['Off','b-x'],nocode:['No employee code','b-x']};
@@ -881,48 +882,98 @@ function attSum(L){
     if(x.T.length){if(!x.off)z.came++;z.in.push(x.in);if(x.out!=null){z.out.push(x.out);if(x.hrs!=null)z.hrs.push(x.hrs)}if(x.gone!=null){z.outs.push(x.outs);z.gone.push(x.gone)}}}));
   z.chk=z.ok+z.late+z.shift;return z;
 }
-const attHas=(x,k)=>k==='early'?!!x.early:k==='off'?!!x.off&&!x.T.length:x.st===k;
-const attBad=x=>['late','abs','shift','offcame','nop'].includes(x.st)||!!x.early;
+/** Process deviations on one day: what the person did against the attendance rules. */
+const DEV=[['late','Late',x=>!!x.late],['early','Left early',x=>!!x.early],['abs','Absent, not in roster',x=>x.st==='abs'],['punch','Punch missed',x=>!!x.odd&&!x.dup]];
+/** Plan against what happened: came on a planned day off, worked another shift, or worked all 7 days of a week with no day off in the roster. */
+function attPlan(L,days){
+  const P=[],full=[...new Set(days.map(weekOf))].filter(w=>weekDays(w).every(d=>days.includes(d)));
+  L.forEach(o=>{o.D.forEach(x=>{if(x.st==='offcame')P.push({o,d:x.d,k:'off',x});if(x.st==='shift')P.push({o,d:x.d,k:'shift',x})});
+    full.forEach(w=>{const D=o.D.filter(x=>weekOf(x.d)===w);if(D.every(x=>x.T.length&&!x.off&&!x.dup))P.push({o,d:addD(w,6),w,k:'week'})})});
+  return P.sort((a,b)=>b.d.localeCompare(a.d)||a.o.p.store.localeCompare(b.o.p.store)||a.o.p.name.localeCompare(b.o.p.name));
+}
+/** What is still to be filled in for a person: [kind, what is missing, page to update]. */
+function attMiss(o,B){
+  const p=o.p,M=[],n=o.D.filter(x=>x.st==='nop');
+  if(!p.shift)M.push(['shift','Shift not chosen','Staff']);
+  if(!p.in||!p.out)M.push(['shift','Login and logout time not set','Staff']);else if(!o.sh)M.push(['shift',`Login time looks wrong: ${p.in} to ${p.out}`,'Staff']);
+  if(o.hr&&o.hr!==p.code&&!B.L.some(x=>x!==o&&x.p.code===o.hr))M.push(['code',`Employee code is ${p.code||'empty'}, greytHR shows ${o.hr}`,'Staff']);else if(!p.code)M.push(['code','Employee code missing','Staff']);
+  if(n.length)M.push(['roster',`No punch on ${attDays(n,x=>dShort(x.d))}, and the roster was not updated`,'Roster']);
+  return M;
+}
+const attDays=(L,f)=>L.slice(0,5).map(f).join(', ')+(L.length>5?` +${L.length-5} more`:'');
 function attBadges(x){const nm=x.st==='off'?OFFT[x.off]:x.st==='offcame'?'Came on '+OFFT[x.off].toLowerCase():x.st==='other'?'At '+(x.away[0]==='?'?'another store':stName(x.away)):ATS[x.st][0];
   return `<span class="badge ${ATS[x.st][1]}">${esc(nm)}</span>${x.early?` <span class="badge b-warn">Left early</span>`:''}${x.odd?` <span class="badge b-x" title="The punches do not pair up, so an in or out was missed">Punch missing</span>`:''}`}
 const shText=o=>o.sh?tOf(o.sh.in)+'–'+tOf(o.sh.out):'<span class="sev-a">not set</span>';
 function vAttend(){
-  const{from,to,k}=attRange(),F=attF(),cms=[...new Set(stores().map(s=>s.cm).filter(Boolean))].sort();
+  const{from,to,k}=attRange(),F=attF(),cms=[...new Set(stores().map(s=>s.cm).filter(Boolean))].sort(),more=S.amore||k==='';
   const chips=[['yday','Yesterday'],['7d','Last 7 days'],['mtd','This month'],['lm','Last month']].map(([v,l])=>`<button class="chip${k===v?' on':''}" data-act="arange" data-k="${v}">${l}</button>`).join('');
   const sel=(key,label,opts)=>`<div><label for="a-${key}">${label}</label><select id="a-${key}" data-act="af" data-k="${key}">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===F[key]?' selected':''}>${esc(l)}</option>`).join('')}</select></div>`;
-  const ctl=`<div class="ctl" style="margin-top:20px">${chips}</div><div class="ctl af" style="margin-top:10px"><div><label for="a-from">From</label><input id="a-from" type="date" value="${from}" data-act="afrom"></div><div><label for="a-to">To</label><input id="a-to" type="date" value="${to}" data-act="ato"></div>
-  ${sel('cm','Cluster manager',[['','All'],...cms.map(c=>[c,c])])}${sel('store','Store',[['','All stores'],...stores().filter(s=>!F.cm||s.cm===F.cm).map(s=>[s.id,s.name])])}${sel('shift','Shift',[['','All shifts'],...SHIFTS.map(s=>[s,s]),['-','Shift not chosen']])}
-  ${sel('st','Show',[['','Everyone'],['bad','Anyone with a problem'],...['late','early','shift','abs','nop','offcame','other','ok','off','notime','nocode'].map(x=>[x,x==='off'?'Week off or leave':x==='nop'?'No punch, roster not updated':ATS[x][0]])])}${sel('grace','Late after',['0','5','10','15','30'].map(x=>[x,x+' minutes']))}</div>`;
+  const ctl=`<div class="ctl" style="margin-top:20px">${chips}<button class="chip${more?' on':''}" data-act="amore" aria-expanded="${more}">Choose dates</button></div>
+  ${more?`<div class="ctl af" style="margin-top:10px"><div><label for="a-from">From</label><input id="a-from" type="date" value="${from}" data-act="afrom"></div><div><label for="a-to">To</label><input id="a-to" type="date" value="${to}" data-act="ato"></div></div>`:''}
+  <div class="ctl af" style="margin-top:10px">${sel('cm','Cluster manager',[['','All'],...cms.map(c=>[c,c])])}${sel('store','Store',[['','All stores'],...stores().filter(s=>!F.cm||s.cm===F.cm).map(s=>[s.id,s.name])])}${sel('shift','Shift',[['','All shifts'],...SHIFTS.map(s=>[s,s]),['-','Shift not chosen']])}${sel('grace','Late after',['0','5','10','15','30'].map(x=>[x,x+' minutes']))}</div>`;
   if(S.mode!=='sheet')return ctl+'<p class="mut">Attendance needs the Google Sheet.</p>';
   if(attKey!==from+to||!S.att)return ctl+`<h2>${S.attErr?'Could not load attendance. Trying again…':'Loading…'}</h2>`;
   const B=attBuild(),nd=B.days.length;
   if(!nd)return ctl+'<h2>No punches loaded for these days</h2><p class="mut">Punches come from greytHR and are added once a day.</p>';
   if(S.ap){const o=B.L.find(x=>x.p.id===S.ap);if(o)return vAttOne(o,B)}
   const base=B.L.filter(o=>(!F.cm||(stores().find(s=>s.id===o.p.store)||{}).cm===F.cm)&&(!F.store||o.p.store===F.store)&&(!F.shift||(F.shift==='-'?!o.p.shift:o.p.shift===F.shift)));
-  const L=base.filter(o=>!F.st||o.D.some(x=>F.st==='bad'?attBad(x):attHas(x,F.st))),z=attSum(base),one=nd===1,per=b=>pct(b.ok,b.chk);
-  const span=one?dLong(B.days[0]):`${dShort(B.days[0])} to ${dShort(B.days[nd-1])}, ${nd} days`;
-  const sev=o=>o.D.reduce((a,x)=>a+(x.st==='abs'?1000:x.st==='late'?500+Math.min(400,x.late):x.st==='shift'?450:x.st==='nop'?300:x.st==='offcame'?200:0)+(x.early?100+Math.min(90,x.early/5):0),0);
-  const S1=L.map(o=>({o,v:sev(o)})).sort((a,b)=>b.v-a.v||a.o.p.store.localeCompare(b.o.p.store)||a.o.p.name.localeCompare(b.o.p.name)).map(x=>x.o);
-  const c=v=>`<td>${v||'<span class="mut">–</span>'}</td>`;
+  const z=attSum(base),one=nd===1,per=b=>pct(b.ok,b.chk),span=(one?dLong(B.days[0]):`${dShort(B.days[0])} to ${dShort(B.days[nd-1])}, ${nd} days`)+(F.store?' · '+esc(stName(F.store)):F.cm?' · '+esc(F.cm)+'’s stores':'')+(F.shift?' · '+(F.shift==='-'?'Shift not chosen':esc(F.shift)):'');
+  const isNo=x=>x.st==='abs'||x.st==='nop',who=f=>base.filter(o=>o.D.some(f)),ppl=n=>n+(n===1?' person':' people'),times=n=>n+(n===1?' time':' times');
+  const plan=attPlan(base,B.days),miss=base.map(o=>({o,M:attMiss(o,B)})).filter(r=>r.M.length),dev=base.map(o=>({o,n:DEV.map(v=>o.D.filter(v[2]).length)})).filter(r=>r.n.some(Boolean)),planP=new Set(plan.map(r=>r.o)).size;
+  const V=[['sum','Summary'],['late','Late',who(x=>x.late).length],['early','Left early',who(x=>x.early).length],['nop','No punch',who(isNo).length],['dev','Process deviation',dev.length],['plan','Week off or shift not followed',planP],['miss','Data not updated',miss.length],['all','All staff',base.length]];
+  const v=V.some(x=>x[0]===F.v)?F.v:'sum',bar=`<div class="ctl views" role="group" aria-label="What to show">${V.map(([id,l,n])=>`<button class="chip${v===id?' on':''}" aria-pressed="${v===id}" data-act="aview" data-k="${id}">${l}${n==null?'':` <b>${n}</b>`}</button>`).join('')}</div>`;
+  const sub=L=>`<div class="ctl subs">${[['','All'],...L].map(([id,l,n])=>`<button class="chip sm${F.sub===id?' on':''}" aria-pressed="${F.sub===id}" data-act="asub" data-k="${id}">${l}${n==null?'':' '+n}</button>`).join('')}</div>`;
+  const nm=o=>`<td><button class="lnk" data-act="aopen" data-p="${esc(o.p.id)}">${esc(o.p.name)}</button>${F.store?'':`<br><small class="mut">${esc(stName(o.p.store))}</small>`}</td>`,sh=o=>`<td><small>${esc(o.p.shift||'–')}</small><br>${shText(o)}</td>`;
+  const c=n=>`<td>${n||'<span class="mut">–</span>'}</td>`,head=(t,x)=>`<h2>${t}</h2><p class="mut" style="margin-top:0">${span}${x?'. '+x:''}</p>`;
+  const tab=(H,rows,wide)=>rows.length?`<div class="card scroll" style="padding:8px"><table class="hgrid att${wide?'':' slim'}"><thead><tr>${H.map(h=>h[0]==='<'?`<th class="res">${h.slice(1)}</th>`:`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<div class="card"><b>Nobody here.</b> No one matches these filters.</div>';
+  const top=ctl+bar,byName=(a,b)=>a.p.store.localeCompare(b.p.store)||a.p.name.localeCompare(b.p.name);
+  if(v==='late'||v==='early'){
+    const L=who(x=>x[v]).map(o=>({o,X:o.D.filter(x=>x[v])})).map(r=>({...r,t:r.X.reduce((n,x)=>n+x[v],0)})).sort((a,b)=>b.t-a.t||byName(a.o,b.o)),all=L.flatMap(r=>r.X.map(x=>x[v])),late=v==='late';
+    return top+head(ppl(L.length)+(late?' came late':' left early'),L.length?`${one?'Average':times(all.length)+', average'} ${dur(avg(all))}`:'')
+    +tab(['Staff','Shift',...(one?[late?'Came in':'Left',late?'Late by':'Left early by']:[late?'Days late':'Days left early','Average','Longest','<Which days'])],L.map(({o,X})=>`<tr>${nm(o)}${sh(o)}${one?`<td>${tOf(late?X[0].in:X[0].out)}</td><td><b>${dur(X[0][v])}</b></td>`:`<td><b>${X.length}</b></td><td>${dur(avg(X.map(x=>x[v])))}</td><td>${dur(Math.max(...X.map(x=>x[v])))}</td><td class="res">${attDays(X.slice().reverse(),x=>`${dShort(x.d)} (${dur(x[v])})`)}</td>`}</tr>`));
+  }
+  if(v==='nop'){
+    const L=who(isNo).map(o=>({o,X:o.D.filter(isNo)})).sort((a,b)=>b.X.length-a.X.length||byName(a.o,b.o));
+    return top+head(ppl(L.length)+' did not punch','Week offs and leaves in the roster are not counted here')
+    +tab(['Staff','Shift',...(one?[]:['Days']),'<Result'],L.map(({o,X})=>{const A=X.filter(x=>x.st==='abs'),N=X.filter(x=>x.st==='nop'),ds=Y=>one?'':': '+attDays(Y.slice().reverse(),x=>dShort(x.d));return `<tr>${nm(o)}${sh(o)}${one?'':`<td><b>${X.length}</b></td>`}<td class="res">${A.length?`<span class="badge b-bad">Absent</span>${ds(A)}`:''}${A.length&&N.length?'<br>':''}${N.length?`<span class="badge b-warn">Roster not updated</span>${ds(N)}`:''}</td></tr>`}))
+    +'<p class="hint">“Absent” means the store saved its roster and this person had no week off or leave. “Roster not updated” means the store has not saved the roster, so it may be a week off.</p>';
+  }
+  if(v==='dev'){
+    const i=DEV.findIndex(x=>x[0]===F.sub),L=dev.filter(r=>i<0||r.n[i]).sort((a,b)=>i<0?b.n.reduce((x,y)=>x+y)-a.n.reduce((x,y)=>x+y)||byName(a.o,b.o):b.n[i]-a.n[i]||byName(a.o,b.o));
+    const mark=(o,n,j)=>{const x=o.D[0];return !n?c(0):one?`<td>${j===0?`<b>${dur(x.late)}</b>`:j===1?`<b>${dur(x.early)}</b>`:'<span class="badge b-'+(j===2?'bad':'warn')+'">Yes</span>'}</td>`:`<td><b>${n}</b></td>`};
+    return top+head(ppl(L.length)+' with a process deviation')+sub(DEV.map((x,j)=>[x[0],x[1],dev.filter(r=>r.n[j]).length]))
+    +tab(['Staff','Shift',...DEV.map(x=>x[1]),'Total'],L.map(({o,n})=>`<tr>${nm(o)}${sh(o)}${n.map((q,j)=>mark(o,q,j)).join('')}<td><b>${n.reduce((x,y)=>x+y)}</b></td></tr>`))
+    +`<p class="hint">Late and left early count after ${F.grace} minutes. “Punch missed” means an in or out punch is missing. Week off and shift changes are in their own table.</p>`;
+  }
+  if(v==='plan'){
+    const isOff=r=>r.k!=='shift',n=f=>new Set(plan.filter(f).map(r=>r.o)).size,L=plan.filter(r=>!F.sub||(F.sub==='off')===isOff(r));
+    return top+head(ppl(new Set(L.map(r=>r.o)).size)+' did not follow the plan',one||!L.length?'':times(L.length))+sub([['off','Week off not taken',n(isOff)],['shift','Shift not followed',n(r=>!isOff(r))]])
+    +tab(['Staff',...(one?[]:['Date']),'<Plan','<What happened','<Result'],L.map(({o,d,w,k,x})=>`<tr>${nm(o)}${one?'':`<td>${w?dShort(w)+' to '+dShort(d):dLong(d)}</td>`}<td class="res">${k==='week'?'No day off in the roster':k==='off'?OFFT[x.off]:`${esc(o.p.shift||'Shift')}<br>${shText(o)}`}</td><td class="res">${k==='week'?'Worked all 7 days':'Came '+tOf(x.in)+(x.out!=null?', left '+tOf(x.out):', no out punch')}</td><td class="res"><span class="badge b-warn">${k==='shift'?`Came ${dur(Math.abs(x.in-o.sh.in))} ${x.in>o.sh.in?'later':'earlier'}`:k==='week'?'No week off':x.off==='W'?'Week off not taken':'Came on leave'}</span></td></tr>`))
+    +`<p class="hint">“Shift not followed” means the person came and left at least ${SWAP} minutes earlier, or later, than their shift in the Staff page. Someone who works all 7 days from Monday to Sunday with no day off in the roster is also listed, once the whole week is loaded.</p>`;
+  }
+  if(v==='miss'){
+    const K=[['shift','Shift timing'],['code','Employee code'],['roster','Roster']],L=miss.map(r=>({...r,M:r.M.filter(m=>!F.sub||m[0]===F.sub)})).filter(r=>r.M.length).sort((a,b)=>byName(a.o,b.o));
+    const X=Object.entries(B.miss).filter(([s])=>base.some(o=>o.p.store===s)).flatMap(([s,m])=>Object.entries(m).map(([code,n])=>({s,code,n})));
+    return top+head(ppl(L.length)+' with data not updated')+sub(K.map(([id,l])=>[id,l,miss.filter(r=>r.M.some(m=>m[0]===id)).length]))
+    +tab(['Staff','<What is missing','<Update it in'],L.map(({o,M})=>`<tr>${nm(o)}<td class="res">${M.map(m=>esc(m[1])).join('<br>')}</td><td class="res">${[...new Set(M.map(m=>'Team → '+m[2]))].join('<br>')}</td></tr>`))
+    +(X.length&&(!F.sub||F.sub==='code')?`<h3>Punched but not in the staff list: ${X.length}</h3>${tab(['Name in greytHR','Code','<Store'],X.map(x=>`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.code)}</td><td class="res">${esc(stName(x.s))}</td></tr>`))}`:'');
+  }
+  if(v==='all'){
+    const sev=o=>o.D.reduce((a,x)=>a+(x.st==='abs'?1000:x.st==='late'?500+Math.min(400,x.late):x.st==='shift'?450:x.st==='nop'?300:x.st==='offcame'?200:0)+(x.early?100+Math.min(90,x.early/5):0),0);
+    const L=base.map(o=>({o,v:sev(o)})).sort((a,b)=>b.v-a.v||byName(a.o,b.o)).map(x=>x.o);
+    return top+head(ppl(L.length),'Click a name for each day’s punches')
+    +(one?tab(['Staff','Shift','Came in','Left','Late by','Left early by','Times out','Time out','Hours in store','<Result'],L.map(o=>{const x=o.D[0];return `<tr>${nm(o)}${sh(o)}<td>${x.T.length?tOf(x.in):'–'}</td><td>${x.out!=null?tOf(x.out):'–'}</td><td>${dur(x.late)}</td><td>${dur(x.early)}</td><td>${x.outs==null?'–':x.outs}</td><td>${x.gone?dur(x.gone):'–'}</td><td>${dur(x.hrs)}</td><td class="res">${attBadges(x)}</td></tr>`}),1)
+    :tab(['Staff','Shift','Days came','On time','On time %','Late','Average late','Left early','Not in shift','No punch','Off or leave','Came on off','Average in','Average out','Times out a day','Hours a day'],L.map(o=>{const b=attSum([o]);return `<tr>${nm(o)}${sh(o)}<td>${b.in.length}</td><td>${b.ok||'–'}</td><td><b>${per(b)}</b></td>${c(b.late)}<td>${dur(avg(b.lm))}</td>${c(b.early)}${c(b.shift)}${c(b.abs+b.nop)}${c(b.off+b.offcame)}${c(b.offcame)}<td>${avT(b.in)}</td><td>${avT(b.out)}</td><td>${b.outs.length?avg(b.outs).toFixed(1):'–'}</td><td>${dur(avg(b.hrs))}</td></tr>`}),1));
+  }
   const sumRow=(name,b)=>`<tr><td>${name}</td><td>${b.n}</td><td>${b.came}</td><td>${b.ok}</td><td><b>${per(b)}</b></td>${c(b.late)}<td>${dur(avg(b.lm))}</td>${c(b.early)}${c(b.shift)}${c(b.abs+b.nop)}${c(b.off+b.offcame)}<td>${avT(b.in)}</td><td>${avT(b.out)}</td></tr>`;
   const sumTab=(first,rows,tot)=>`<div class="card scroll" style="padding:8px"><table class="hgrid att"><thead><tr><th>${first}</th><th>Staff</th><th>Came${one?'':' (days)'}</th><th>On time</th><th>On time %</th><th>Late</th><th>Average late</th><th>Left early</th><th>Not in shift</th><th>No punch</th><th>Off or leave</th><th>Average in</th><th>Average out</th></tr></thead><tbody>${rows.join('')}</tbody><tfoot>${tot}</tfoot></table></div>`;
-  const shR=[...SHIFTS,''].map(s=>[s,base.filter(o=>(o.p.shift||'')===s)]).filter(x=>x[1].length);
+  const shR=[...SHIFTS,''].map(s=>[s,base.filter(o=>(o.p.shift||'')===s)]).filter(x=>x[1].length),nos=base.filter(o=>!o.sh).length;
   const stR=stores().map(s=>[s,base.filter(o=>o.p.store===s.id)]).filter(x=>x[1].length).map(x=>[x[0],attSum(x[1])]).sort((a,b)=>(a[1].chk?a[1].ok/a[1].chk:2)-(b[1].chk?b[1].ok/b[1].chk:2));
-  const nos=base.filter(o=>!o.sh),wrong=base.filter(o=>o.p.in&&o.p.out&&!o.sh),hr=base.filter(o=>o.hr&&o.hr!==o.p.code&&!B.L.some(x=>x!==o&&x.p.code===o.hr));
-  const M=Object.entries(B.miss).filter(([s])=>base.some(o=>o.p.store===s)).flatMap(([s,m])=>Object.entries(m).map(([code,n])=>({s,code,n})));
-  const nm=o=>`<td><button class="lnk" data-act="aopen" data-p="${esc(o.p.id)}">${esc(o.p.name)}</button>${F.store?'':`<br><small class="mut">${esc(stName(o.p.store))}</small>`}</td><td><small>${esc(o.p.shift||'–')}</small><br>${shText(o)}</td>`;
-  return `${ctl}
-  <h2>${z.chk?`${per(z)} came on time`:`${z.came} came in`}${F.store?' at '+esc(stName(F.store)):F.cm?' in '+esc(F.cm)+'’s stores':''}</h2><p class="mut" style="margin-top:0">${span}</p>
-  <div class="kpis"><div class="kpi"><span>Came in</span><b>${z.came} of ${z.due}</b></div><div class="kpi hi"><span>On time</span><b>${z.ok} of ${z.chk}</b></div><div class="kpi${z.late?' lo':''}"><span>Late</span><b>${z.late}</b></div><div class="kpi"><span>Average late by</span><b>${dur(avg(z.lm))}</b></div><div class="kpi"><span>Left early</span><b>${z.early}</b></div><div class="kpi"><span>No punch</span><b>${z.abs+z.nop}</b></div><div class="kpi"><span>Average time out</span><b>${dur(avg(z.gone))}</b></div></div>
-  ${nos.length?`<div class="banner"><b>${nos.length} staff cannot be checked for being on time</b> because their login and logout time is not set${wrong.length?' or is wrong':''} in the Staff tab: ${stR.map(([s])=>[s.name,nos.filter(o=>o.p.store===s.id).length]).filter(x=>x[1]).map(x=>esc(x[0])+' '+x[1]).join(', ')}.${wrong.length?` Wrong time: ${wrong.map(o=>`${esc(o.p.name)} (${esc(o.p.in)})`).join(', ')}.`:''}</div>`:''}
-  <h3>By shift</h3>${sumTab('Shift',shR.map(([s,l])=>sumRow(`<b>${s||'Shift not chosen'}</b>`,attSum(l))),sumRow('Total',z))}
+  return top+head(z.chk?`${per(z)} came on time`:`${z.came} came in`,nos?`${nos} staff cannot be checked, because their login time is not updated`:'')
+  +`<div class="kpis"><div class="kpi"><span>Came in</span><b>${z.came} of ${z.due}</b></div><div class="kpi hi"><span>On time</span><b>${z.ok} of ${z.chk}</b></div><div class="kpi"><span>Average late by</span><b>${dur(avg(z.lm))}</b></div><div class="kpi"><span>Average time out</span><b>${dur(avg(z.gone))}</b></div></div>
   ${stR.length>1?`<h3>By store</h3>${sumTab('Store',stR.map(([s,b])=>sumRow(`<button class="lnk" data-act="ast" data-s="${esc(s.id)}">${esc(s.name)}</button>`,b)),sumRow('Total',z))}`:''}
-  <h3>Staff: ${L.length}${L.length!==base.length?' of '+base.length:''}</h3>
-  ${L.length?`<div class="card scroll" style="padding:8px"><table class="hgrid att">${one?`<thead><tr><th>Staff</th><th>Shift</th><th>Came in</th><th>Left</th><th>Late by</th><th>Left early by</th><th>Times out</th><th>Time out</th><th>Hours in store</th><th class="res">Result</th></tr></thead><tbody>${S1.map(o=>{const x=o.D[0];return `<tr>${nm(o)}<td>${x.T.length?tOf(x.in):'–'}</td><td>${x.out!=null?tOf(x.out):'–'}</td><td>${dur(x.late)}</td><td>${dur(x.early)}</td><td>${x.outs==null?'–':x.outs}</td><td>${x.gone?dur(x.gone):'–'}</td><td>${dur(x.hrs)}</td><td class="res">${attBadges(x)}</td></tr>`}).join('')}</tbody>`
-  :`<thead><tr><th>Staff</th><th>Shift</th><th>Days came</th><th>On time</th><th>On time %</th><th>Late</th><th>Average late</th><th>Left early</th><th>Not in shift</th><th>No punch</th><th>Off or leave</th><th>Came on off</th><th>Average in</th><th>Average out</th><th>Times out a day</th><th>Hours a day</th></tr></thead><tbody>${S1.map(o=>{const b=attSum([o]);return `<tr>${nm(o)}<td>${b.in.length}</td><td>${b.ok||'–'}</td><td><b>${per(b)}</b></td>${c(b.late)}<td>${dur(avg(b.lm))}</td>${c(b.early)}${c(b.shift)}${c(b.abs+b.nop)}${c(b.off+b.offcame)}${c(b.offcame)}<td>${avT(b.in)}</td><td>${avT(b.out)}</td><td>${b.outs.length?avg(b.outs).toFixed(1):'–'}</td><td>${dur(avg(b.hrs))}</td></tr>`}).join('')}</tbody>`}</table></div>`:'<p class="mut">Nobody matches these filters.</p>'}
-  <p class="hint">Click a name for each day’s punches. Late and left early count after ${F.grace} minutes. “Not in their shift” means the person came and left at least 45 minutes earlier, or at least 45 minutes later, than their shift. “Absent” means no punch and no week off or leave in the roster; where the roster was not saved it says “No punch”. Taps within 2 minutes count as one. All days are checked against the shift timing saved now in the Staff tab.</p>
-  ${hr.length?`<div class="banner"><b>Employee code is different in greytHR (${hr.length}).</b> They were matched by name. Correct the code in the Staff tab: ${hr.map(o=>`${esc(o.p.name)}, ${esc(stName(o.p.store))}: ${esc(o.p.code||'no code')} → ${esc(o.hr)}`).join('; ')}.</div>`:''}
-  ${M.length?`<div class="banner"><b>Punched but not in the staff list (${M.length}):</b> ${M.map(x=>`${esc(x.n)} ${esc(x.code)}, ${esc(stName(x.s))}`).join('; ')}.</div>`:''}`;
+  <h3>By shift</h3>${sumTab('Shift',shR.map(([s,l])=>sumRow(`<b>${s||'Shift not chosen'}</b>`,attSum(l))),sumRow('Total',z))}
+  <p class="hint">Late and left early count after ${F.grace} minutes. All days are checked against the shift timing saved now in the Staff page.</p>`;
 }
 /** One person, day by day. */
 function vAttOne(o,B){
@@ -1091,6 +1142,9 @@ const A={
     try{const j=await api('delHoliday',{id:el.dataset.id,...rosterSpan()});S.ros=j.roster;toast('Holiday removed','Undo',()=>api('addHoliday',{holiday:h,...rosterSpan()}).then(j=>{S.ros=j.roster;render(true)},e=>toast(errMsg(e))))}catch(e){toast(errMsg(e))}finally{S.busy=false;render(true)}},
   arange:el=>{const k=el.dataset.k,t=today(),d=pd(t);S.ar=k==='yday'?{from:addD(t,-1),to:addD(t,-1),k}:k==='7d'?{from:addD(t,-6),to:t,k}:k==='lm'?{from:firstOfPrevMonth(),to:ymd(new Date(d.getFullYear(),d.getMonth(),0)),k}:{from:t.slice(0,8)+'01',to:t,k:'mtd'};render(true)},
   aopen:el=>{S.ap=el.dataset.p;S.ay=window.scrollY;render(true);window.scrollTo(0,0)},
+  aview:el=>{S.af={...attF(),v:el.dataset.k,sub:''};render(true)},
+  asub:el=>{S.af={...attF(),sub:el.dataset.k};render(true)},
+  amore:()=>{S.amore=!S.amore;render(true)},
   aback:()=>{S.ap=null;render(true);window.scrollTo(0,S.ay||0)},
   ast:el=>{S.af={...attF(),store:el.dataset.s,cm:''};render(true);window.scrollTo(0,0)},
   hm:el=>{S.hm=el.dataset.k;render(true)},
