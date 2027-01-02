@@ -93,7 +93,7 @@ Data is saved in three tabs the script creates on first use: `Roster`, `Roster w
 In the **Staff** tab each person has a shift (First, Middle, Closing or Part timer) and a fixed login and logout time. They are saved with the staff list and sent only to the admin and that person's own store.
 
 ## Menu
-Pages are grouped in five sections: Overview (Dashboard, Daily check), Store (Floor, Bills & matching), Team (Roster, Attendance, Staff), Reports (Staff conversion, Hourly) and Setup. Each login sees only its own pages. The list is `MENU` in index.html.
+Pages are grouped in five sections: Overview (Dashboard, Daily check), Store (Floor, Bills & matching, Store summary), Team (Roster, Attendance, Staff), Reports (Staff conversion, Hourly) and Setup. Each login sees only its own pages. Store summary (Admin only) shows one store: sales and conversion till date, then three tables: not on time, not as per roster, and walk-ins that do not match bills + loss of sale. It counts only days that are in the sales report. The list is `MENU` in index.html.
 
 ## Attendance
 The **Attendance** tab (Admin only) compares each person's punches from greytHR with their shift timing (Staff tab) and the Roster: on time, late, left early, not in their shift, absent, came on a day off, and how long they were out. Filter by dates, cluster manager, store and shift, then choose what to show. Only one list is on the page at a time: Summary, Late, Left early, No punch, Process deviation (late, left early, absent, punch missed), Week off or shift not followed (planned against actual), Data not updated (shift timing, employee code, roster) or All staff. Click a name for each day's punches.

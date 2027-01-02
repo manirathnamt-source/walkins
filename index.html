@@ -154,6 +154,7 @@ body.locked header{position:static}
 .ten .rtab{min-width:560px}.ten .rtab th:first-child,.ten .rtab td:first-child{position:sticky;left:-8px;padding-left:8px;background:var(--pan);z-index:2;width:120px}
 .hgrid{border-collapse:separate;border-spacing:2px;min-width:860px}.hgrid th{padding:4px;text-align:center}.hgrid tfoot td{border-top:1px solid var(--line);border-radius:0;font-weight:700}.hgrid td{padding:9px 4px;text-align:center;border:0;border-radius:4px;font-size:14px}.hgrid th:first-child,.hgrid td:first-child{text-align:left;position:sticky;left:0;background:var(--pan);width:210px;z-index:1}
 .att{min-width:1080px}.att td{border-bottom:1px solid var(--line);border-radius:0}.att th{white-space:normal;vertical-align:bottom}.att .res{text-align:left;min-width:150px}.att td:nth-child(2){white-space:nowrap}.att.day td:nth-child(2){white-space:normal}.att .lnk{min-height:28px}.att small{line-height:1.2}.att.day th:first-child,.att.day td:first-child{width:110px;min-width:96px}
+.sh{margin-bottom:4px}.sh .badge{vertical-align:2px;margin-left:4px}
 .views{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}.views .chip b{margin-left:4px}.views .chip:not(.on) b{color:var(--v,var(--mut))}[data-k=late]{--v:var(--ros)}[data-k=early]{--v:var(--org)}[data-k=nop]{--v:var(--yel)}[data-k=dev]{--v:var(--ros)}[data-k=plan]{--v:var(--vio)}[data-k=miss]{--v:var(--teal)}.subs{margin-bottom:12px}.chip.sm{min-height:34px;font-size:14px;padding:0 12px}.hgrid.att.slim{min-width:0}.hgrid.slim td.res,.hgrid.slim th.res{padding-left:12px;min-width:110px;white-space:normal}
 @media(max-width:600px){.hgrid th:first-child,.hgrid td:first-child{width:118px;min-width:118px}.hgrid{min-width:760px}.hgrid.att:not(.slim){min-width:980px}.hgrid.slim td.res{min-width:150px}.views{gap:6px}.views .chip{min-height:38px;padding:0 11px;font-size:14px}.ctl.af{display:grid;grid-template-columns:1fr 1fr}.ctl.af select,.ctl.af input{width:100%;max-width:none}.hgrid .lnk{font-size:13px;line-height:1.2}}
 </style>
@@ -239,6 +240,7 @@ function scope(){
   if(S.view==='check')return{from:S.date,to:S.date,store:'all'};
   if(S.view==='hourly')return{from:S.range.from,to:S.range.to,store:isAdmin()?'all':S.store};
   if(S.view==='report')return{from:S.range.from,to:S.range.to,store:S.rstore==='all'&&isAdmin()?'all':S.store};
+  if(S.view==='summary'){const{from,to}=sumRange();return{from,to,store:S.store}}
   return{from:S.date,to:S.date,store:S.store};
 }
 function applyOutbox(){for(const it of OB){const id=it.store+'_'+it.date;S.days[id]=merge(S.days[id]?{...S.days[id]}:{store:it.store,date:it.date,w:{},b:{}},it.obj)}}
@@ -247,7 +249,7 @@ async function pull(){
   const sc=scope();
   try{const j=await api('days',sc);
     for(const k in S.days){const d=S.days[k];if(d.date>=sc.from&&d.date<=sc.to&&(sc.store==='all'||d.store===sc.store))delete S.days[k]}
-    Object.assign(S.days,j.days||{});applyOutbox();S.daysLoaded=true;
+    Object.assign(S.days,j.days||{});applyOutbox();S.daysLoaded=true;S.got=JSON.stringify(sc);
     if(!OB.length)setSync('ok','Synced '+hm(Date.now()));render();
   }catch(e){if(e.code!=='auth')setSync('bad','Offline · retrying')}
 }
@@ -264,13 +266,13 @@ async function pullRoster(){
 }
 /** Punches from the HR system: admin only, read when the Attendance tab is open. */
 let attKey='',attAt=0,attBusy=false;
-const attRange=()=>S.ar||(S.ar={from:today().slice(0,8)+'01',to:today(),k:'mtd'});
+const attRange=()=>S.view==='summary'?sumRange():S.ar||(S.ar={from:today().slice(0,8)+'01',to:today(),k:'mtd'});
 async function pullAttend(){
-  if(S.view!=='attend'||S.mode!=='sheet'||!S.cfg||attBusy||!secured()||!loginOk()||!isAdmin())return;
+  if(!['attend','summary'].includes(S.view)||S.mode!=='sheet'||!S.cfg||attBusy||!secured()||!loginOk()||!isAdmin())return;
   const{from,to}=attRange(),k=from+to;if(k===attKey&&Date.now()-attAt<(S.attErr?20000:600000))return;
   attBusy=true;
   try{const j=await api('attendance',{from,to});if(S.login){S.att=j.attendance;S.attErr=false}}catch(e){S.attErr=true;if(k!==attKey)S.att=null}
-  finally{attKey=k;attAt=Date.now();attBusy=false;if(S.view==='attend')render()}
+  finally{attKey=k;attAt=Date.now();attBusy=false;if(['attend','summary'].includes(S.view))render()}
 }
 async function flush(){
   if(flushing||!OB.length||S.mode!=='sheet')return;flushing=true;
@@ -344,8 +346,8 @@ $('#tbtn').addEventListener('click',()=>{if(tfn)tfn();$('#toast').style.display=
 
 /* ---------- render ---------- */
 /* ---------- menu: sections on top, the pages of the open section below ---------- */
-const MENU=[['Overview',[['dash','Dashboard'],['check','Daily check']]],['Store',[['floor','Floor'],['bills','Bills & matching']]],['Team',[['roster','Roster'],['attend','Attendance'],['staff','Staff']]],['Reports',[['report','Staff conversion'],['hourly','Hourly']]],['Setup',[['setup','Setup']]]];
-const canSee=v=>['dash','check','attend'].includes(v)?isAdmin()&&secured():v==='setup'?isAdmin():v==='staff'?stores().length>0:true;
+const MENU=[['Overview',[['dash','Dashboard'],['check','Daily check']]],['Store',[['floor','Floor'],['bills','Bills & matching'],['summary','Store summary']]],['Team',[['roster','Roster'],['attend','Attendance'],['staff','Staff']]],['Reports',[['report','Staff conversion'],['hourly','Hourly']]],['Setup',[['setup','Setup']]]];
+const canSee=v=>['dash','check','attend','summary'].includes(v)?isAdmin()&&secured():v==='setup'?isAdmin():v==='staff'?stores().length>0:true;
 const lastIn={};   // a section opens on the page last used in it
 function menu(){
   const G=MENU.map(([n,p])=>[n,p.filter(x=>canSee(x[0]))]).filter(g=>g[1].length),cur=G.find(g=>g[1].some(p=>p[0]===S.view))||G[0];if(cur)lastIn[cur[0]]=S.view;
@@ -378,11 +380,11 @@ function render(force){
   if(!S.cfgLoaded){m.innerHTML='<div class="signin"><p class="hint">Loading…</p></div>';return}
   if(S.mode==='sheet'&&S.cfg&&!S.cfg.secured){m.innerHTML=vFirst();return}
   if(secured()&&!loginOk()){m.innerHTML=vLogin();return}
-  if(S.view==='setup'&&!isAdmin()){location.hash='floor';return}
+  if(S.view==='setup'&&!isAdmin()||['dash','check','attend','summary'].includes(S.view)&&S.cfg&&secured()&&!isAdmin()){location.hash='floor';return}
   if(S.view==='setup'){m.innerHTML=vSetup();return}
   if(!S.cfg||!stores().length){m.innerHTML=vEmpty();return}
   const wide=()=>[...m.querySelectorAll('.scroll')],was=m.dataset.v===S.view?wide().map(e=>e.scrollLeft):[];m.dataset.v=S.view;   // a redraw keeps wide tables where they were
-  m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='roster'?vRoster():S.view==='hourly'?vHourly():S.view==='attend'?vAttend():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
+  m.innerHTML=S.view==='check'?vCheck():S.view==='dash'?vReport(true):S.view==='staff'?vStaff():S.view==='roster'?vRoster():S.view==='hourly'?vHourly():S.view==='attend'?vAttend():S.view==='summary'?vSummary():S.view==='bills'?vBills():S.view==='report'?vReport():vFloor();
   if(was.some(x=>x))wide().forEach((e,i)=>{if(was[i])e.scrollLeft=was[i]});
 }
 $('#main').addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!$('#main').contains(document.activeElement))render()},50));
@@ -904,7 +906,9 @@ const attDays=(L,f)=>L.slice(0,5).map(f).join(', ')+(L.length>5?` +${L.length-5}
 function attBadges(x){const nm=x.st==='off'?OFFT[x.off]:x.st==='offcame'?'Came on '+OFFT[x.off].toLowerCase():x.st==='other'?'At '+(x.away[0]==='?'?'another store':stName(x.away)):ATS[x.st][0];
   return `<span class="badge ${ATS[x.st][1]}">${esc(nm)}</span>${x.early?` <span class="badge b-warn">Left early</span>`:''}${x.odd?` <span class="badge b-x" title="The punches do not pair up, so an in or out was missed">Punch missing</span>`:''}`}
 const shText=o=>o.sh?tOf(o.sh.in)+'–'+tOf(o.sh.out):'<span class="sev-a">not set</span>';
+const attTab=(H,rows,wide,none)=>rows.length?`<div class="card scroll" style="padding:8px"><table class="hgrid att${wide?'':' slim'}"><thead><tr>${H.map(h=>h[0]==='<'?`<th class="res">${h.slice(1)}</th>`:`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<div class="card">${none||'<b>Nobody here.</b> No one matches these filters.'}</div>`;
 function vAttend(){
+  const tab=attTab;
   const{from,to,k}=attRange(),F=attF(),cms=[...new Set(stores().map(s=>s.cm).filter(Boolean))].sort(),more=S.amore||k==='';
   const chips=[['yday','Yesterday'],['7d','Last 7 days'],['mtd','This month'],['lm','Last month']].map(([v,l])=>`<button class="chip${k===v?' on':''}" data-act="arange" data-k="${v}">${l}</button>`).join('');
   const sel=(key,label,opts)=>`<div><label for="a-${key}">${label}</label><select id="a-${key}" data-act="af" data-k="${key}">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===F[key]?' selected':''}>${esc(l)}</option>`).join('')}</select></div>`;
@@ -925,7 +929,6 @@ function vAttend(){
   const sub=L=>`<div class="ctl subs">${[['','All'],...L].map(([id,l,n])=>`<button class="chip sm${F.sub===id?' on':''}" aria-pressed="${F.sub===id}" data-act="asub" data-k="${id}">${l}${n==null?'':' '+n}</button>`).join('')}</div>`;
   const nm=o=>`<td><button class="lnk" data-act="aopen" data-p="${esc(o.p.id)}">${esc(o.p.name)}</button>${F.store?'':`<br><small class="mut">${esc(stName(o.p.store))}</small>`}</td>`,sh=o=>`<td><small>${esc(o.p.shift||'–')}</small><br>${shText(o)}</td>`;
   const c=n=>`<td>${n||'<span class="mut">–</span>'}</td>`,head=(t,x)=>`<h2>${t}</h2><p class="mut" style="margin-top:0">${span}${x?'. '+x:''}</p>`;
-  const tab=(H,rows,wide)=>rows.length?`<div class="card scroll" style="padding:8px"><table class="hgrid att${wide?'':' slim'}"><thead><tr>${H.map(h=>h[0]==='<'?`<th class="res">${h.slice(1)}</th>`:`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<div class="card"><b>Nobody here.</b> No one matches these filters.</div>';
   const top=ctl+bar,byName=(a,b)=>a.p.store.localeCompare(b.p.store)||a.p.name.localeCompare(b.p.name);
   if(v==='late'||v==='early'){
     const L=who(x=>x[v]).map(o=>({o,X:o.D.filter(x=>x[v])})).map(r=>({...r,t:r.X.reduce((n,x)=>n+x[v],0)})).sort((a,b)=>b.t-a.t||byName(a.o,b.o)),all=L.flatMap(r=>r.X.map(x=>x[v])),late=v==='late';
@@ -974,6 +977,41 @@ function vAttend(){
   ${stR.length>1?`<h3>By store</h3>${sumTab('Store',stR.map(([s,b])=>sumRow(`<button class="lnk" data-act="ast" data-s="${esc(s.id)}">${esc(s.name)}</button>`,b)),sumRow('Total',z))}`:''}
   <h3>By shift</h3>${sumTab('Shift',shR.map(([s,l])=>sumRow(`<b>${s||'Shift not chosen'}</b>`,attSum(l))),sumRow('Total',z))}
   <p class="hint">Late and left early count after ${F.grace} minutes. All days are checked against the shift timing saved now in the Staff page.</p>`;
+}
+/* ---------- store summary: one store, sales and conversion till date, and three tables of what did not go to plan ---------- */
+function sumRange(){const t=today(),d=pd(t),k=S.sk||'mtd';return k==='yday'?{from:addD(t,-1),to:addD(t,-1),k}:k==='lm'?{from:firstOfPrevMonth(),to:ymd(new Date(d.getFullYear(),d.getMonth(),0)),k}:{from:t.slice(0,8)+'01',to:t,k}}
+/** Staff whose walk-ins are not equal to bills + loss of sale on at least one of these days. */
+function sumMatch(st,days){
+  const P={};days.forEach(d=>dayTally(st,dayDoc(st,d)).forEach(t=>{const r=P[t.id]||(P[t.id]={id:t.id,name:t.name,walk:0,bill:0,lost:0,D:[]});r.name=r.name||t.name;r.walk+=t.walk;r.bill+=t.bill;r.lost+=t.lost;if(t.short||t.extra)r.D.push({d,n:t.extra-t.short})}));
+  return Object.values(P).filter(r=>r.D.length).map(r=>({...r,diff:r.walk-r.bill-r.lost})).sort((a,b)=>a.diff-b.diff||tallyName(a).localeCompare(tallyName(b)));
+}
+function vSummary(){
+  const{from,to,k}=sumRange(),st=S.store,T=S.st||'',ld=n=>n<0?-n+' less':n+' more';
+  const chips=`<div class="ctl" style="margin-top:20px">${[['mtd','This month till date'],['yday','Yesterday'],['lm','Last month']].map(([v,l])=>`<button class="chip${k===v?' on':''}" data-act="sk" data-k="${v}">${l}</button>`).join('')}</div>`;
+  if(S.mode==='sheet'&&S.got!==JSON.stringify(scope()))return chips+`<h2>${esc(stName(st))}</h2><p class="mut">Loading…</p>`;
+  // Count only days that are in the sales report: today has walk-ins but no bills yet, and would pull the conversion down.
+  const all=Object.values(S.days).filter(d=>d&&d.store===st&&d.date>=from&&d.date<=to).map(d=>d.date).sort(),pos=all.filter(d=>dayInfo(dayDoc(st,d)).pos),use=pos.length?pos:all,last=use[use.length-1];
+  const t=use.reduce((a,d)=>{const x=aggregate(d,d,st).tot;return{walk:a.walk+x.walk,sold:a.sold+x.sold,sales:a.sales+x.sales}},{walk:0,sold:0,sales:0});
+  const now=k==='mtd'&&pos.length&&!pos.includes(today())?aggregate(today(),today(),st).tot.walk:0,noLoss=use.filter(d=>!dayDoc(st,d).l);
+  const M=sumMatch(st,use),one=use.length===1;
+  // attendance
+  let A=null;if(attKey===from+to&&S.att){const B=attBuild(),L=B.L.filter(o=>o.p.store===st),n=B.days.length;
+    const late=L.map(o=>({o,X:o.D.filter(x=>x.late)})).filter(r=>r.X.length).sort((a,b)=>b.X.length-a.X.length||avg(b.X.map(x=>x.late))-avg(a.X.map(x=>x.late)));
+    const plan=attPlan(L,B.days).concat(L.flatMap(o=>o.D.filter(x=>x.st==='abs').map(x=>({o,d:x.d,k:'abs',x})))).sort((a,b)=>b.d.localeCompare(a.d)||a.o.p.name.localeCompare(b.o.p.name));
+    A={n,days:B.days,late,plan,nos:L.filter(o=>!o.sh).length,nop:new Set(L.filter(o=>o.D.some(x=>x.st==='nop'))).size}}
+  const wait=S.attErr?'Could not load attendance. Trying again…':'Loading attendance…',none='No punches are loaded for these days yet.';
+  const nm=o=>`<td><b>${esc(o.p.name)}</b></td>`,sh=o=>`<td><small>${esc(o.p.shift||'–')}</small><br>${shText(o)}</td>`,a1=A&&A.n===1;
+  const sec=(id,title,n,h,body)=>T&&T!==id?'':`<h3 class="sh">${title}${n==null?'':` <span class="badge ${n?'b-warn':'b-ok'}">${n}</span>`}</h3><p class="mut" style="margin:0 0 10px">${h}</p>${body}`;
+  const pl={off:r=>[OFFT[r.x.off],'Came to work at '+tOf(r.x.in)],shift:r=>[`${esc(r.o.p.shift||'Shift')}, ${shText(r.o)}`,`Came at ${tOf(r.x.in)}, ${dur(Math.abs(r.x.in-r.o.sh.in))} ${r.x.in>r.o.sh.in?'later':'earlier'}`],abs:r=>[r.o.sh?`Working, ${shText(r.o)}`:'Working','Did not come (no punch)'],week:()=>['No week off in the roster','Worked all 7 days']};
+  const pN=A?new Set(A.plan.map(r=>r.o)).size:null;
+  return `${chips}
+  <h2>${esc(stName(st))}</h2><p class="mut" style="margin-top:0">${use.length?`${one?dLong(last):dShort(use[0])+' to '+dShort(last)}${pos.length?', from the sales report':'. The sales report is not loaded for these days, so only walk-ins marked Billed are counted'}`:'No walk-ins or sales in these days'}${now?`. Today so far: ${now} walk-ins, counted after today’s sales are loaded`:''}.</p>
+  <div class="kpis"><div class="kpi"><span>Sales till date</span><b>${inr(t.sales)}</b></div><div class="kpi hi"><span>Conversion</span><b>${t.walk&&t.sold<=t.walk?pct(t.sold,t.walk):'–'}</b></div><div class="kpi"><span>Walk-ins</span><b>${t.walk}</b></div><div class="kpi"><span>Bills</span><b>${t.sold}</b></div></div>
+  ${t.sold>t.walk?'<p class="hint">Conversion cannot be shown, because there are more bills than walk-ins. Some customers were not tapped.</p>':''}
+  <div class="ctl views" role="group" aria-label="Table to show">${[['','All tables'],['late','Not on time',A&&A.late.length],['plan','Not as per roster',pN],['match','Walk-ins not matching',M.length]].map(([id,l,n])=>`<button class="chip${T===id?' on':''}" aria-pressed="${T===id}" data-act="stab" data-k="${id}">${l}${n==null?'':` <b>${n}</b>`}</button>`).join('')}</div>
+  ${sec('late','Not on time',A&&A.n?A.late.length:null,`Staff who came more than ${attF().grace} minutes after their login time.${A&&A.n&&A.nos?` ${A.nos} staff are not checked, because their login time is not set.`:''}`,!A?`<div class="card">${wait}</div>`:!A.n?`<div class="card">${none}</div>`:attTab(['Staff','Shift',...(a1?['Date','Came in','Late by']:['Days late','Average late','<Which days'])],A.late.map(({o,X})=>`<tr>${nm(o)}${sh(o)}${a1?`<td>${dShort(X[0].d)}</td><td>${tOf(X[0].in)}</td><td><b>${dur(X[0].late)}</b></td>`:`<td><b>${X.length}</b></td><td>${dur(avg(X.map(x=>x.late)))}</td><td class="res">${attDays(X.slice().reverse(),x=>`${dShort(x.d)} (${dur(x.late)})`)}</td>`}</tr>`),0,A.nos?'<b>No one was late</b> among the staff who could be checked.':'<b>Everyone came on time.</b>'))}
+  ${sec('plan','Not as per roster',A&&A.n?pN:null,`What the roster and shift say, and what the person did.${A&&A.nop?` ${A.nop} more did not punch, but the roster was not updated for that day.`:''}`,!A?`<div class="card">${wait}</div>`:!A.n?`<div class="card">${none}</div>`:attTab(['Staff','Date','<Plan','<What happened'],A.plan.map(r=>{const[p,w]=pl[r.k](r);return `<tr>${nm(r.o)}<td>${r.w?dShort(r.w)+' to '+dShort(r.d):dShort(r.d)}</td><td class="res">${p}</td><td class="res"><b>${w}</b></td></tr>`}),0,'<b>Everyone followed the roster and shift.</b>'))}
+  ${sec('match','Walk-ins not matching',M.length,`Walk-ins should be equal to bills + loss of sale.${noLoss.length&&use.length?` Loss of sale is not loaded for ${attDays(noLoss,dShort)}, so walk-ins marked Not billed are counted.`:''}`,attTab(['Staff','Walk-ins','Bills','Loss of sale','Bills + loss','Walk-ins are',...(one?[]:['<Which days'])],M.map(r=>`<tr><td><b>${esc(tallyName(r))}</b>${r.id[0]==='#'?'<br><small class="mut">not in staff list</small>':''}</td><td><b>${r.walk}</b></td><td>${r.bill}</td><td>${r.lost}</td><td><b>${r.bill+r.lost}</b></td><td style="white-space:nowrap">${r.diff?`<span class="badge ${r.diff<0?'b-bad':'b-warn'}">${ld(r.diff)}</span>`:'<span class="badge b-x">Equal in total</span>'}</td>${one?'':`<td class="res">${attDays(r.D.slice().reverse(),x=>`${dShort(x.d)} (${ld(x.n)})`)}</td>`}</tr>`),0,'<b>All walk-ins match.</b>'))}`;
 }
 /** One person, day by day. */
 function vAttOne(o,B){
@@ -1142,6 +1180,8 @@ const A={
     try{const j=await api('delHoliday',{id:el.dataset.id,...rosterSpan()});S.ros=j.roster;toast('Holiday removed','Undo',()=>api('addHoliday',{holiday:h,...rosterSpan()}).then(j=>{S.ros=j.roster;render(true)},e=>toast(errMsg(e))))}catch(e){toast(errMsg(e))}finally{S.busy=false;render(true)}},
   arange:el=>{const k=el.dataset.k,t=today(),d=pd(t);S.ar=k==='yday'?{from:addD(t,-1),to:addD(t,-1),k}:k==='7d'?{from:addD(t,-6),to:t,k}:k==='lm'?{from:firstOfPrevMonth(),to:ymd(new Date(d.getFullYear(),d.getMonth(),0)),k}:{from:t.slice(0,8)+'01',to:t,k:'mtd'};render(true)},
   aopen:el=>{S.ap=el.dataset.p;S.ay=window.scrollY;render(true);window.scrollTo(0,0)},
+  sk:el=>{S.sk=el.dataset.k;render(true)},
+  stab:el=>{S.st=el.dataset.k;render(true)},
   aview:el=>{S.af={...attF(),v:el.dataset.k,sub:''};render(true)},
   asub:el=>{S.af={...attF(),sub:el.dataset.k};render(true)},
   amore:()=>{S.amore=!S.amore;render(true)},
@@ -1308,7 +1348,7 @@ document.addEventListener('submit',e=>{
     document.activeElement.blur();patch(S.store,S.date,{b:{[bkey(bn)]:rec}}).then(()=>toast(`Bill ${bn} added`));
   }
 });
-function route(){const v=(location.hash||'').slice(1);S.view=['dash','check','floor','bills','report','staff','roster','hourly','attend','setup'].includes(v)?v:(S.cfg&&secured()&&isAdmin()?'dash':'floor');if(['dash','check','attend'].includes(S.view)&&S.cfg&&!isAdmin())S.view='floor';if(S.view!=='staff')S.sdraft=null;if(S.view==='setup'&&S.cfg&&!isAdmin()){location.replace('#floor');return}if(S.view!=='setup')S.draft=null;S.exp=null;render(true)}
+function route(){const v=(location.hash||'').slice(1);S.view=['dash','check','floor','bills','report','staff','roster','hourly','attend','summary','setup'].includes(v)?v:(S.cfg&&secured()&&isAdmin()?'dash':'floor');if(['dash','check','attend','summary'].includes(S.view)&&S.cfg&&!isAdmin())S.view='floor';if(S.view!=='staff')S.sdraft=null;if(S.view==='setup'&&S.cfg&&!isAdmin()){location.replace('#floor');return}if(S.view!=='setup')S.draft=null;S.exp=null;render(true)}
 window.addEventListener('hashchange',route);
 /* The date follows today: a page left open overnight moves to the new day by itself.
    A date someone picked by hand (to review a past day) stays until Back to today. */
